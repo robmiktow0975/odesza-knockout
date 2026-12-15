@@ -4,7 +4,7 @@ A retro, 8-bit style boxing game made just for Odesza. A phone or tablet camera
 watches her throw real punches, lean, duck and block, and the cartoon boxer on
 screen does the same. It's an original game inspired by classic arcade boxing.
 
-**Play it:** https://denversmallbizchamber-pixel.github.io/odesza-knockout/
+**Play it:** https://robmiktow0975.github.io/odesza-knockout/
 
 ## Quick start
 
