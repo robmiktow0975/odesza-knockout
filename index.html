@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Odesza: Knockout Championship</title>
+<meta name="claude:search" content="A retro 8-bit boxing game against five original cartoon opponents. Dodge, duck, block and throw punches with touch buttons or the keyboard, or with your whole body through the device camera when opened from its own website. Pixel-art arena, chiptune music and a ring announcer voice, in the style of classic arcade boxing games.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="A retro 8-bit boxing game you play with your whole body. The camera watches you punch, dodge and duck.">
+<meta name="theme-color" content="#120a26">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Odesza KO">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    background: #000; color: #fff;
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none; touch-action: none;
+  }
+  #screen { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; image-rendering: pixelated; }
+  #cam { position: fixed; width: 4px; height: 3px; opacity: 0.01; pointer-events: none; left: 0; top: 0; z-index: -1; }
+  #boot {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    font: 700 20px/1.4 ui-monospace, Menlo, monospace; color: #ffd84a; text-align: center; padding: 24px;
+  }
+</style>
+</head>
+<body>
+<canvas id="screen"></canvas>
+<video id="cam" playsinline muted autoplay></video>
+<div id="boot">LOADING...</div>
+<noscript><div style="padding:24px;font:18px sans-serif">This game needs JavaScript turned on.</div></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
