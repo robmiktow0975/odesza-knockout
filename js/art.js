@@ -165,6 +165,11 @@ function drawMouth(g, look, kind, cx, cy, s) {
     case 'kiss':
       g.oval(cx, my, 2 * s, 2 * s, look.lips || '#d0306a');
       break;
+    case 'tongue':
+      g.oval(cx, my + 1 * s, 4 * s, 2.5 * s, '#3a0a0a');
+      g.oval(cx, my + 4 * s, 2.6 * s, 3 * s, '#ff7a9a', '#000', 1);
+      g.rect(cx - 0.5 * s, my + 2.5 * s, Math.max(1, s * 0.6), 3 * s, '#d04a6a');
+      break;
     default:
       g.rect(cx - 3.5 * s, my, 7 * s, Math.max(1, s), lip);
   }
@@ -217,6 +222,7 @@ function hairFront(g, look, cx, cy, s, t, rx, ry) {
       g.rect(cx + rx - 2 * s, top, 3 * s, ry * 0.8, hc);
       g.ellipse(cx - 4 * s, top - 2 * s, rx * 0.45, ry * 0.18, shade(hc, 45));
       if (look.streak) g.poly([cx + 2 * s, top - ry * 0.5, cx + 6 * s, top - ry * 0.5, cx + 1 * s, cy - 7 * s, cx - 2 * s, cy - 7 * s], look.streak);
+      if (look.curly) for (const d of [-1, 1]) for (let k = 0; k < 4; k++) g.oval(cx + d * (rx + 1 * s), top + (2 + k * 5) * s, 3 * s, 2.8 * s, hc);
       if (look.hairStyle === 'bun') { g.oval(cx, top - ry * 0.55, 7 * s, 6 * s, hc); g.ellipse(cx - 2 * s, top - ry * 0.65, 3 * s, 2 * s, shade(hc, 45)); }
       if (look.hairStyle === 'buns') {
         for (const d of [-1, 1]) { g.oval(cx + d * 11 * s, top - ry * 0.45, 7 * s, 6.5 * s, hc); g.ellipse(cx + d * 11 * s - 2 * s, top - ry * 0.55, 3 * s, 2 * s, shade(hc, 45)); }
@@ -301,17 +307,117 @@ function drawRobotHead(g, look, pose, cx, cy, s, t) {
   }
 }
 
+// Camouflage blotches inside a rectangle (fixed pattern, so it doesn't flicker).
+function camo(g, cols, x, y, w, h, s, seed) {
+  const r = seeded(seed * 7919 + 13);
+  const n = Math.round(w * h / (s * s * 34));
+  for (let i = 0; i < n; i++) {
+    const rx = (2 + r() * 2.5) * s, ry = (1.5 + r() * 2) * s;
+    const cx = x + rx + r() * Math.max(1, w - rx * 2), cy = y + ry + r() * Math.max(1, h - ry * 2);
+    g.ellipse(cx, cy, rx, ry, cols[i % cols.length]);
+  }
+}
+
+// Big glasses. pose.glint makes the lenses flash.
+function drawGlasses(g, look, pose, cx, cy, s, rx) {
+  const ey = cy - 2 * s, w = Math.round(10 * s), h = Math.round(8 * s), th = Math.max(1, Math.round(s * 1.2));
+  for (const d of [-1, 1]) {
+    const x = Math.round(cx + d * 5.8 * s - w / 2), y = Math.round(ey - h / 2);
+    g.frame(x, y, w, h, look.glasses, th);
+    if (pose.glint) { g.alpha(0.75, () => g.rect(x + th, y + th, w - th * 2, h - th * 2, '#ffffff')); }
+    else g.rect(x + th + 1, y + th, Math.max(1, s), Math.max(1, s), 'rgba(255,255,255,0.8)');
+    g.rect(cx + d * (5.8 * s + w / 2), ey - 1.5 * s, (rx - 5.8 * s - w / 2) * d, th, look.glasses);
+  }
+  g.rect(cx - 1.5 * s, ey - 2 * s, 3 * s, th, look.glasses);
+}
+
+// A cap worn backwards: the snap strap shows over the forehead.
+function drawCapBackwards(g, look, cx, cy, s, rx, ry) {
+  const c = look.cap, base = cy - 9 * s, R = rx + 1.5 * s, Ry = ry - 6 * s;
+  const pts = [], out = [];
+  for (let i = 0; i <= 12; i++) {
+    const a = Math.PI + Math.PI * i / 12;
+    pts.push(cx + R * Math.cos(a), base + Ry * Math.sin(a));
+    out.push(cx + (R + 1) * Math.cos(a), base + (Ry + 1) * Math.sin(a));
+  }
+  out.push(cx + R + 1, base + 1, cx - R - 1, base + 1);
+  g.poly(out, '#000');
+  g.poly(pts, c);
+  g.ellipse(cx - 5 * s, base - Ry * 0.6, R * 0.35, Ry * 0.2, shade(c, 35));
+  g.rect(cx - R, base - 3 * s, R * 2, 3 * s, shade(c, -25));
+  // the snap-back opening, with a little hair showing
+  g.oval(cx, base - 2 * s, 4 * s, 3 * s, look.hair, '#000', 1);
+  g.rect(cx - 4 * s, base - 1 * s, 8 * s, Math.max(1, s), '#1a1a1a');
+  g.rect(cx - 0.5 * s, base - Ry, Math.max(1, s), Ry - 3 * s, shade(c, -30));
+  g.oval(cx, base - Ry - 0.5 * s, 1.6 * s, 1.2 * s, shade(c, -35), '#000', 0);
+}
+
+// A cigar in the corner of the mouth, with smoke curling up.
+function drawCigar(g, cx, cy, s, t, mouth) {
+  const my = cy + 8 * s, x0 = cx + 3 * s, x1 = cx + 13 * s;
+  g.ocapsule(x0, my, x1, my + 2 * s, 1.6 * s, '#6a3a1a');
+  g.rect(x0 + 2 * s, my - 1 * s, 2 * s, 3 * s, '#d0a030');
+  g.oval(x1 + 0.5 * s, my + 2 * s, 1.3 * s, 1.3 * s, Math.floor(t / 300) % 2 ? '#ff5a1a' : '#ffa030', '#555', 1);
+  for (let i = 0; i < 3; i++) {
+    const ph = ((t / 1400) + i / 3) % 1;
+    const sx = x1 + 1 * s + Math.sin(ph * 7 + i) * 3 * s, sy = my - 1 * s - ph * 22 * s;
+    g.alpha(0.7 * (1 - ph), () => g.ellipse(sx, sy, (1.5 + ph * 2.5) * s, (1.2 + ph * 2) * s, '#d8d8d8'));
+  }
+}
+
+// A hand holding a glass of bourbon on the rocks (instead of a glove).
+function drawDrink(g, gx, gy, gs, s, skin, t) {
+  const k = s * gs;
+  const w = 13 * k, h = 14 * k, x = gx - w / 2, y = gy - h - 1 * k;
+  g.orect(x, y, w, h, 'rgba(225,240,255,0.55)', '#000', Math.max(1, Math.round(k)));
+  g.rect(x, y + h * 0.4, w, h * 0.6, '#c8781a');
+  g.rect(x, y + h * 0.4, w, Math.max(1, k * 0.8), '#e8a040');
+  g.orect(x + 2 * k, y + h * 0.3, 4 * k, 4 * k, '#eef8ff', '#9ab', 1);
+  g.rect(x + 1 * k, y + 1 * k, Math.max(1, k * 0.8), h - 2 * k, 'rgba(255,255,255,0.75)');
+  g.rect(x - 1 * k, y + h - 1 * k, w + 2 * k, 2 * k, '#d8e8f0');
+  // fingers wrapped around the glass
+  g.oval(gx, gy + 1 * k, 7 * k, 5 * k, skin, '#000', Math.max(1, Math.round(k)));
+  for (let i = -1; i <= 1; i++) g.rect(gx + i * 3.5 * k - 0.5 * k, gy - 2 * k, Math.max(1, k * 0.7), 5 * k, shade(skin, -40));
+}
+
 export function drawBoxer(g, look, pose, x, y, s = 1, t = 0) {
   const bx = x + pose.bx * s, by = y + pose.by * s;
   const skin = look.skin;
   const robot = look.hairStyle === 'robot';
   const ol = Math.max(1, Math.round(s));
 
-  // legs + trunks
-  for (const d of [-1, 1]) g.orect(bx + d * 12 * s - 8 * s, by + 66 * s, 16 * s, 70 * s, robot ? '#7d8a93' : skin, '#000', ol);
-  g.orect(bx - 26 * s, by + 50 * s, 52 * s, 24 * s, look.trunks, '#000', ol);
-  g.rect(bx - 26 * s, by + 50 * s, 52 * s, 5 * s, look.trunks2 || shade(look.trunks, 50));
-  g.rect(bx - 1 * s, by + 56 * s, 2 * s, 18 * s, shade(look.trunks, -40));
+  // legs + trunks (or long pants)
+  for (const d of [-1, 1]) {
+    const lx = bx + d * 12 * s - 8 * s;
+    g.orect(lx, by + 66 * s, 16 * s, 70 * s, look.pants || (robot ? '#7d8a93' : skin), '#000', ol);
+    if (look.camo) camo(g, look.camo, lx, by + 66 * s, 16 * s, 70 * s, s, d + 3);
+    if (look.pants) g.rect(lx + (d < 0 ? 12 : 2) * s, by + 70 * s, Math.max(1, s), 62 * s, shade(look.pants, -30));
+    const foot = look.boots || look.shoes;
+    if (foot) {
+      const fh = (look.boots ? 18 : 8) * s;
+      g.orect(lx - 1 * s, by + 136 * s - fh, 18 * s, fh, foot, '#000', ol);
+      if (look.boots) {
+        for (let k = 0; k < 4; k++) g.rect(lx + 5 * s, by + 136 * s - fh + (3 + k * 3) * s, 6 * s, Math.max(1, s * 0.7), shade(foot, 60));
+        g.rect(lx - 1 * s, by + 136 * s - 3 * s, 18 * s, 3 * s, '#111');
+      } else g.rect(lx - 1 * s, by + 136 * s - 2 * s, 18 * s, 2 * s, shade(foot, -50));
+    }
+  }
+  if (look.pants) {
+    g.orect(bx - 24 * s, by + 50 * s, 48 * s, 22 * s, look.pants, '#000', ol);
+    if (look.camo) camo(g, look.camo, bx - 24 * s, by + 50 * s, 48 * s, 22 * s, s, 9);
+    g.rect(bx - 24 * s, by + 50 * s, 48 * s, 3 * s, shade(look.pants, -35));
+    g.rect(bx - 0.5 * s, by + 56 * s, Math.max(1, s), 16 * s, shade(look.pants, -35));
+  } else {
+    g.orect(bx - 26 * s, by + 50 * s, 52 * s, 24 * s, look.trunks, '#000', ol);
+    g.rect(bx - 26 * s, by + 50 * s, 52 * s, 5 * s, look.trunks2 || shade(look.trunks, 50));
+    g.rect(bx - 1 * s, by + 56 * s, 2 * s, 18 * s, shade(look.trunks, -40));
+  }
+  if (look.tutu) {
+    const T = [-20, 48, 20, 48, 36, 70, 30, 66, 24, 72, 16, 67, 8, 73, 0, 68, -8, 73, -16, 67, -24, 72, -30, 66, -36, 70];
+    g.poly(outlinePts(T, bx, by, s, ol), '#000');
+    g.poly(T.map((v, i) => i % 2 ? by + v * s : bx + v * s), look.tutu);
+    for (let k = -3; k <= 3; k++) g.line(bx + k * 4 * s, by + 52 * s, bx + k * 8 * s, by + 66 * s, shade(look.tutu, 35));
+  }
   if (look.belt) {
     g.orect(bx - 27 * s, by + 49 * s, 54 * s, 8 * s, look.belt, '#000', ol);
     g.oval(bx, by + 53 * s, 8 * s, 6 * s, '#ffe680');
@@ -348,6 +454,30 @@ export function drawBoxer(g, look, pose, x, y, s = 1, t = 0) {
       g.rect(bx - 14 * s, by + 12 * s, 6 * s, Math.max(1, s), shade(look.topColor, 45));
       if (look.topText) g.text(look.topText, bx, by + 20 * s, look.topColor2 || '#fff', 1, 'center');
     }
+    if (look.top === 'hoodie' || look.top === 'raincoat') {
+      const T = look.slim ? TORSO_SLIM : TORSO;
+      const c = look.topColor;
+      g.poly(outlinePts(T, bx, by, s, ol), '#000');
+      g.poly(T.map((v, i) => i % 2 ? by + v * s : bx + v * s), c);
+      g.ellipse(bx - 10 * s, by + 12 * s, 8 * s, 4 * s, shade(c, 25));
+      g.rect(bx - 22 * s, by + 50 * s, 44 * s, 4 * s, shade(c, -30));
+      if (look.top === 'hoodie') {
+        g.poly([bx - 12 * s, by + 34 * s, bx + 12 * s, by + 34 * s, bx + 15 * s, by + 48 * s, bx - 15 * s, by + 48 * s], shade(c, -22));
+        g.rect(bx - 12 * s, by + 34 * s, 24 * s, Math.max(1, s), shade(c, -45));
+        for (const d of [-1, 1]) { g.rect(bx + d * 3 * s - 0.5 * s, by + 4 * s, Math.max(1, s), 13 * s, '#f4f4f4'); g.rect(bx + d * 3 * s - 1 * s, by + 16 * s, 2 * s, 2 * s, '#f4f4f4'); }
+        if (look.emblem) drawStar(g, bx - 10 * s, by + 22 * s, look.emblem, s >= 0.9);
+      } else {
+        for (const [dx, dy] of [[-15, 14], [9, 9], [16, 26], [-8, 32], [3, 44], [-17, 44], [14, 42], [-2, 20]]) g.oval(bx + dx * s, by + dy * s, 2.6 * s, 2.6 * s, look.dots || '#111', look.dots || '#111', 0);
+        g.rect(bx - 0.5 * s, by + 4 * s, Math.max(1, s), 46 * s, shade(c, -45));
+        for (let k = 0; k < 4; k++) g.oval(bx + 2.5 * s, by + (12 + k * 10) * s, 1.4 * s, 1.4 * s, '#1a1a1a', '#1a1a1a', 0);
+        for (const d of [-1, 1]) g.poly([bx, by + 2 * s, bx + d * 12 * s, by - 1 * s, bx + d * 9 * s, by + 8 * s], shade(c, -25));
+      }
+    }
+    if (look.dogtags) {
+      for (const d of [-1, 1]) g.line(bx + d * 6 * s, by + 1 * s, bx + d * 1 * s, by + 18 * s, '#c8ccd0');
+      g.orect(bx - 2.5 * s, by + 18 * s, 5 * s, 7 * s, '#d8dce0', '#555', Math.max(1, Math.round(s * 0.7)));
+      g.orect(bx - 0.5 * s, by + 19 * s, 5 * s, 7 * s, '#b8bcc0', '#555', Math.max(1, Math.round(s * 0.7)));
+    }
     if (look.top === 'coat') {
       for (const d of [-1, 1]) {
         g.poly([bx + d * 6 * s, by + 4 * s, bx + d * 27 * s, by + 10 * s, bx + d * 27 * s, by + 54 * s, bx + d * 13 * s, by + 54 * s, bx + d * 8 * s, by + 20 * s], '#000');
@@ -367,18 +497,23 @@ export function drawBoxer(g, look, pose, x, y, s = 1, t = 0) {
     g.orect(bx - 5 * s, by - 4 * s, 10 * s, 8 * s, '#5b666d');
     drawRobotHead(g, look, pose, hx, hy, s, t);
   } else {
+    if (look.top === 'hoodie') g.oval(bx, by + 1 * s, 15 * s, 6 * s, shade(look.topColor, -25), '#000', ol);
     g.orect(bx - 6 * s, by - 6 * s, 12 * s, 10 * s, shade(skin, -20), '#000', ol);
     hairBack(g, look, hx, hy, s, t);
     // ears
     for (const d of [-1, 1]) { g.oval(hx + d * rx, hy + 1 * s, 3 * s, 4 * s, skin); g.ellipse(hx + d * rx, hy + 1 * s, 1.2 * s, 2 * s, shade(skin, -35)); }
     g.oval(hx, hy, rx, ry, skin, '#000', ol);
+    if (look.stubble) g.alpha(0.32, () => { g.ellipse(hx, hy + 7 * s, rx - 1.5 * s, ry * 0.5, look.stubble); g.ellipse(hx, hy + 6 * s, 5 * s, 2 * s, look.stubble); });
+    if (look.hairStyle === 'bald') { g.ellipse(hx - 5 * s, hy - 10 * s, 4.5 * s, 2.2 * s, shade(skin, 40)); g.rect(hx - 7 * s, hy - 11 * s, 2 * s, Math.max(1, s), '#fff'); }
     if (look.beard) {
       g.oval(hx, hy + 8 * s, rx + 3 * s, ry * 0.75, look.beard);
       for (const [bx_, by_] of [[-12, 4], [12, 4], [-8, 14], [8, 14], [0, 18], [-14, -2], [14, -2]]) g.oval(hx + bx_ * s, hy + by_ * s, 4 * s, 4 * s, look.beard);
       g.ellipse(hx, hy + 1 * s, rx - 3 * s, ry * 0.55, skin);
     }
     hairFront(g, look, hx, hy, s, t, rx, ry);
+    if (look.cap) drawCapBackwards(g, look, hx, hy, s, rx, ry);
     drawEyes(g, look, pose, hx, hy, s, t);
+    if (look.glasses) drawGlasses(g, look, pose, hx, hy, s, rx);
     if (look.eyepatch) {
       g.line(hx - rx, hy - 9 * s, hx + rx, hy + 2 * s, '#000');
       g.oval(hx + 5.5 * s, hy - 2 * s, 4 * s, 4 * s, '#111');
@@ -390,6 +525,8 @@ export function drawBoxer(g, look, pose, x, y, s = 1, t = 0) {
     if (look.mustache) { g.oval(hx - 3.5 * s, hy + 6.5 * s, 4 * s, 1.8 * s, look.mustache); g.oval(hx + 3.5 * s, hy + 6.5 * s, 4 * s, 1.8 * s, look.mustache); }
     if (look.blush) for (const d of [-1, 1]) g.ellipse(hx + d * 8 * s, hy + 5 * s, 2.5 * s, 1.3 * s, look.blush);
     drawMouth(g, look, pose.mouth, hx, hy, s);
+    if (look.cigar) drawCigar(g, hx, hy, s, t, pose.mouth);
+    if (look.hoops) for (const d of [-1, 1]) { g.oval(hx + d * rx, hy + 8 * s, 2.6 * s, 3.2 * s, look.hoops, '#000', 1); g.ellipse(hx + d * rx, hy + 8 * s, 1.4 * s, 2 * s, skin); }
     if (look.earrings) for (const d of [-1, 1]) g.poly([hx + d * rx - 1 * s, hy + 4 * s, hx + d * rx + 2 * s, hy + 4 * s, hx + d * rx, hy + 8 * s, hx + d * rx + 2 * s, hy + 8 * s, hx + d * rx - 1 * s, hy + 13 * s, hx + d * rx, hy + 9 * s, hx + d * rx - 2 * s, hy + 9 * s], look.earrings);
     if (look.hat) drawHat(g, look, hx, hy, s, ry);
   }
@@ -400,10 +537,11 @@ export function drawBoxer(g, look, pose, x, y, s = 1, t = 0) {
     const d = side === 'L' ? -1 : 1;
     const sx = bx + d * 22 * s, sy = by + 10 * s;
     const gx = bx + gp.x * s, gy = by + gp.y * s;
-    const armC = robot ? '#7d8a93' : skin;
+    const armC = robot ? '#7d8a93' : (look.sleeves || skin);
     g.ocapsule(sx, sy, gx, gy, 5 * s * (0.85 + 0.15 * gp.s), armC);
     if (robot) g.rect((sx + gx) / 2 - 2 * s, (sy + gy) / 2 - 2 * s, 4 * s, 4 * s, '#4b555c');
-    drawGlove(g, gx, gy, sx, sy, gp.s, s, look, pose.flash === side);
+    if (look.drinkHand === side) drawDrink(g, gx, gy, gp.s, s, skin, t);
+    else drawGlove(g, gx, gy, sx, sy, gp.s, s, look, pose.flash === side);
   }
 }
 
@@ -419,9 +557,11 @@ export function drawGloveOnly(g, look, pose, x, y, s, side) {
 export function drawBoxerDown(g, look, x, y, s, t) {
   const robot = look.hairStyle === 'robot';
   const skin = robot ? (look.metal || '#9aa7b0') : look.skin;
-  g.oval(x + 30 * s, y + 4 * s, 22 * s, 6 * s, robot ? '#7d8a93' : look.skin);
-  g.orect(x + 2 * s, y - 6 * s, 22 * s, 16 * s, look.trunks);
-  g.oval(x - 16 * s, y, 24 * s, 11 * s, skin);
+  g.oval(x + 30 * s, y + 4 * s, 22 * s, 6 * s, look.pants || (robot ? '#7d8a93' : look.skin));
+  if (look.boots || look.shoes) g.oval(x + 52 * s, y + 3 * s, 5 * s, 6 * s, look.boots || look.shoes);
+  g.orect(x + 2 * s, y - 6 * s, 22 * s, 16 * s, look.pants || look.trunks);
+  if (look.tutu) g.oval(x + 4 * s, y + 2 * s, 9 * s, 13 * s, look.tutu);
+  g.oval(x - 16 * s, y, 24 * s, 11 * s, look.top === 'hoodie' || look.top === 'raincoat' ? look.topColor : skin);
   g.oval(x - 8 * s, y - 9 * s, 7 * s, 7 * s, look.gloves);
   g.oval(x - 22 * s, y - 8 * s, 7 * s, 7 * s, look.gloves);
   const p = basePose(); p.eyes = 'dizzy'; p.mouth = 'o';
@@ -434,7 +574,9 @@ export function drawBoxerDown(g, look, x, y, s, t) {
     g.oval(hx, headY, 12 * s, 14 * s, look.skin);
     if (look.beard) { g.oval(hx, headY + 7 * s, 14 * s, 9 * s, look.beard); g.ellipse(hx, headY + 1 * s, 9 * s, 8 * s, look.skin); }
     hairFront(g, look, hx, headY, s * 0.85, t, 12 * s, 14 * s);
+    if (look.cap) drawCapBackwards(g, look, hx, headY, s * 0.85, 12 * s, 14 * s);
     drawEyes(g, look, p, hx, headY, s * 0.85, t);
+    if (look.glasses) drawGlasses(g, look, p, hx, headY, s * 0.85, 12 * s);
     drawMouth(g, look, 'o', hx, headY, s * 0.85);
     if (look.hat) drawHat(g, look, hx, headY, s * 0.85, 14 * s);
   }
@@ -459,6 +601,7 @@ export function drawPlayerBack(g, look, pose, name, t, alpha = 1) {
     const sx = bx + d * shx + pose.tilt * 0.3, sy = by + shy;
     const gx = bx + gp.x, gy = by + gp.y;
     g.ocapsule(sx, sy, gx, gy + 6 * gp.s, 6.5 * Math.min(1, gp.s + 0.1), S);
+    if (look.sleeves && !hurt) g.capsule(sx, sy, sx + (gx - sx) * 0.55, sy + (gy + 6 * gp.s - sy) * 0.55, 7 * Math.min(1, gp.s + 0.1), look.sleeves);
     const r = 10 * gp.s;
     g.oval(gx, gy + r * 0.8, r * 0.6, r * 0.5, '#f4f4f4');
     g.oval(gx, gy, r, r, hurt ? '#fff' : look.gloves, '#000', 1);
@@ -474,8 +617,15 @@ export function drawPlayerBack(g, look, pose, name, t, alpha = 1) {
   g.poly([bx - 27, by - 26, bx - 17, by - 46, bx - 11, by - 46, bx - 6, by - 36, bx + 6, by - 36, bx + 11, by - 46, bx + 17, by - 46, bx + 27, by - 26, bx + 31, by + 4, bx - 31, by + 4], '#000');
   g.poly([bx - 26, by - 26, bx - 16, by - 45, bx - 12, by - 45, bx - 7, by - 35, bx + 7, by - 35, bx + 12, by - 45, bx + 16, by - 45, bx + 26, by - 26, bx + 30, by + 4, bx - 30, by + 4], hurt ? '#fff' : outfit);
   g.rect(bx - 28, by - 27, 56, 2, shade(outfit, 50));
+  if (look.top === 'hoodie' || look.top === 'raincoat') {
+    // sleeves over the shoulders, and the hood hanging down the back
+    for (const d of [-1, 1]) g.oval(bx + d * 24, by - 36, 9, 9, hurt ? '#fff' : outfit, '#000', 1);
+    if (look.top === 'hoodie') { g.oval(bx, by - 44, 15, 9, hurt ? '#fff' : shade(outfit, -22), '#000', 1); g.ellipse(bx, by - 46, 9, 5, shade(outfit, -45)); }
+    if (look.dots) for (const [dx, dy] of [[-18, -20], [14, -14], [-6, -8], [20, -2], [-22, -4]]) g.ellipse(bx + dx, by + dy, 2.5, 2.5, look.dots);
+  }
+  if (look.dogtags) g.rect(bx - 6, by - 48, 12, 1, '#c8ccd0');
   // name on her back
-  const nm = String(name || '').toUpperCase().slice(0, 9);
+  const nm = String(look.short || name || '').toUpperCase().slice(0, 9);
   g.text(nm, bx + 1, by - 35, '#000', 1, 'center');
   g.text(nm, bx, by - 36, look.nameColor || '#ffffff', 1, 'center');
 
@@ -485,6 +635,8 @@ export function drawPlayerBack(g, look, pose, name, t, alpha = 1) {
   for (const d of [-1, 1]) g.oval(hx + d * 13, hy + 2, 3, 4, skin);
   const hd = shade(hair, -45);
   const sway = Math.sin(t / 220) * 3 + pose.tilt * -0.6;
+  if (look.glasses) for (const d of [-1, 1]) g.rect(hx + d * 12 - (d < 0 ? 3 : 0), hy - 2, 4, 1, look.glasses);
+  if (look.hoops || look.earrings) for (const d of [-1, 1]) g.oval(hx + d * 13, hy + 7, 1.6, 2.2, look.hoops || look.earrings, '#000', 1);
   if (look.hairStyle === 'long') {
     g.oval(hx, hy + 12, 16, 24, hair, '#000', 1);
     g.ellipse(hx + 4, hy + 18, 3, 14, hd);
@@ -493,12 +645,32 @@ export function drawPlayerBack(g, look, pose, name, t, alpha = 1) {
   if (look.hairStyle === 'braids') {
     for (const d of [-1, 1]) for (let i = 0; i < 6; i++) g.oval(hx + d * 8 + sway * i * 0.15, hy + 8 + i * 6, 3.8, 3.5, hair);
   }
-  g.oval(hx, hy, 13, 15, hair, '#000', 1);
-  g.ellipse(hx - 4, hy - 7, 5, 3, shade(hair, 40));
-  g.rect(hx - 1, hy - 12, 1, 22, hd);
-  g.rect(hx - 6, hy - 10, 1, 18, hd);
-  g.rect(hx + 5, hy - 10, 1, 18, hd);
-  if (look.hairStyle === 'ponytail') {
+  if (look.hairStyle === 'bald') {
+    g.oval(hx, hy, 13, 15, S, '#000', 1);
+    g.ellipse(hx - 4, hy - 8, 5, 3, shade(skin, 40));
+    g.rect(hx - 12, hy + 6, 24, 2, shade(skin, -18));
+  } else {
+    g.oval(hx, hy, 13, 15, hair, '#000', 1);
+    g.ellipse(hx - 4, hy - 7, 5, 3, shade(hair, 40));
+    g.rect(hx - 1, hy - 12, 1, 22, hd);
+    g.rect(hx - 6, hy - 10, 1, 18, hd);
+    g.rect(hx + 5, hy - 10, 1, 18, hd);
+  }
+  if (look.curly) for (const d of [-1, 1]) for (let i = 0; i < 4; i++) g.oval(hx + d * 12, hy - 6 + i * 5, 3, 2.8, hair);
+  if (look.cap) {
+    // worn backwards: from behind we see the bill
+    g.oval(hx, hy - 4, 14, 11, look.cap, '#000', 1);
+    g.ellipse(hx - 4, hy - 9, 5, 3, shade(look.cap, 35));
+    g.oval(hx, hy + 6, 12, 5, shade(look.cap, -30), '#000', 1);
+    g.ellipse(hx, hy + 5, 9, 3, shade(look.cap, -10));
+  }
+  if (look.cigar) {
+    for (let i = 0; i < 3; i++) {
+      const ph = ((t / 1400) + i / 3) % 1;
+      g.alpha(0.6 * (1 - ph), () => g.ellipse(hx + 9 + Math.sin(ph * 7 + i) * 4, hy - 14 - ph * 26, 2 + ph * 3, 1.6 + ph * 2.4, '#d8d8d8'));
+    }
+  }
+  if (look.hairStyle === 'ponytail' || look.hairStyle === 'ponytailHigh') {
     const tx = hx, ty = hy - 6;
     g.ocapsule(tx, ty, tx + sway * 0.6, ty + 16, 5, hair);
     g.ocapsule(tx + sway * 0.6, ty + 16, tx + sway * 1.3, ty + 30, 4, hair);

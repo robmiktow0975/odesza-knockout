@@ -8,7 +8,9 @@
 // of its own player's health and dodges; the host's device runs the round clock.
 import { Fight } from './fight.js';
 import { FightScene, drawButton, Nav, menuBg, hintLine, goldTitle, portrait, ask } from './scenes.js';
-import { OPPONENTS, DIFFICULTY, fill } from './opponents.js';
+import { OPPONENTS as NEON, DIFFICULTY, fill } from './opponents.js';
+import { FAMILY, familyMember } from './family.js';
+const OPPONENTS = [...NEON, ...FAMILY]; // races and turns can use either circuit
 import { basePose, POSES, blendPose, drawBoxer } from './art.js';
 import { Net, makeCode, cleanCode } from './net.js';
 import { DEFAULT_SETTINGS, makeLook, NICKNAMES, OUTFITS, GLOVES } from './config.js';
@@ -33,18 +35,20 @@ const fmtTime = ms => { const s = Math.round(ms / 1000); return Math.floor(s / 6
 export function myProfile(game) {
   const s = game.save.settings;
   return {
-    name: game.playerName.slice(0, 12), spoken: game.spokenName.slice(0, 30), nick: game.nickname,
+    name: game.playerName.slice(0, 14), spoken: game.spokenName.slice(0, 30), nick: game.nickname,
     look: { skin: s.skin, hairColor: s.hairColor, hairStyle: s.hairStyle, outfit: s.outfit, gloves: s.gloves },
+    fam: familyMember(s.family) ? s.family : '',
   };
 }
 function cleanProfile(p) {
   p = p || {};
-  const name = String(p.name || 'PLAYER 2').toUpperCase().replace(/[^A-Z0-9 .'!-]/g, '').slice(0, 12) || 'PLAYER 2';
+  const name = String(p.name || 'PLAYER 2').toUpperCase().replace(/[^A-Z0-9 .'!-]/g, '').slice(0, 14) || 'PLAYER 2';
   const look = {};
   for (const k of ['skin', 'hairColor', 'hairStyle', 'outfit', 'gloves']) look[k] = Math.abs(Math.floor(Number((p.look || {})[k]) || 0)) % 20;
-  return { name, spoken: String(p.spoken || name).slice(0, 30), nick: String(p.nick || '').toUpperCase().slice(0, 20), look };
+  const fam = familyMember(p.fam) ? p.fam : '';
+  return { name, spoken: String(p.spoken || name).slice(0, 30), nick: String(p.nick || '').toUpperCase().slice(0, 20), look, fam };
 }
-export function profileLook(p) { return makeLook({ ...DEFAULT_SETTINGS, ...p.look }); }
+export function profileLook(p) { return makeLook({ ...DEFAULT_SETTINGS, ...p.look, family: p.fam || '' }); }
 
 // Close any online match and forget it.
 export function leaveMatch(game, tell = true) {
@@ -1054,17 +1058,32 @@ export class TurnsScene {
     if (arg && arg.result) { this.onResult(arg.result); return; }
     this.stage = 'setup';
     this.results = [null, null];
-    if (!this.p2) this.p2 = { name: game.coachName, outfit: (game.save.settings.outfit + 4) % OUTFITS.length, gloves: (game.save.settings.gloves + 4) % GLOVES.length };
+    if (!this.p2) {
+      const fm = FAMILY.find(m => m.name === game.coachName && m.id !== game.save.settings.family);
+      this.p2 = { name: game.coachName, fam: fm ? fm.id : '', outfit: (game.save.settings.outfit + 4) % OUTFITS.length, gloves: (game.save.settings.gloves + 4) % GLOVES.length };
+    }
     this.nav = new Nav(5);
     game.sound.playMusic('menu');
   }
   players() {
     const s = this.game.save.settings;
-    const p2look = makeLook({ ...s, outfit: this.p2.outfit, gloves: this.p2.gloves, hairStyle: 4, hairColor: 1 });
+    const fm = familyMember(this.p2.fam);
+    const p2look = makeLook({ ...s, family: this.p2.fam || '', outfit: this.p2.outfit, gloves: this.p2.gloves, hairStyle: 4, hairColor: 1 });
     return [
       { name: this.game.playerName, spoken: this.game.spokenName, look: this.game.look, frontLook: this.game.frontLook, nick: this.game.nickname },
-      { name: this.p2.name, spoken: this.p2.name.toLowerCase(), look: p2look, frontLook: { ...p2look }, nick: '' },
+      { name: this.p2.name, spoken: fm && fm.name === this.p2.name ? fm.spoken : this.p2.name.toLowerCase(), look: p2look, frontLook: { ...p2look }, nick: fm ? fm.nick : '' },
     ];
+  }
+  // Step player 2 through the family, then a few custom colour sets.
+  nextP2Look() {
+    const p2 = this.p2, ids = FAMILY.map(m => m.id);
+    const i = ids.indexOf(p2.fam);
+    if (i >= 0 && i < ids.length - 1) p2.fam = ids[i + 1];
+    else if (i === ids.length - 1) { p2.fam = ''; p2.outfit = 0; p2.gloves = 3; p2.name = 'PLAYER 2'; }
+    else if (p2.outfit < 3) { p2.outfit++; p2.gloves = (p2.gloves + 3) % GLOVES.length; }
+    else p2.fam = ids[0];
+    const fm = familyMember(p2.fam);
+    if (fm) p2.name = fm.name;
   }
   startTurn(i) {
     const game = this.game;
@@ -1096,8 +1115,8 @@ export class TurnsScene {
     let items;
     if (this.stage === 'setup') {
       items = [
-        { label: 'P2 NAME: ' + this.p2.name, act: () => { const n = ask('Player 2 name:', this.p2.name); if (n) this.p2.name = n.toUpperCase().replace(/[^A-Z0-9 .'!-]/g, '').slice(0, 12) || this.p2.name; } },
-        { label: 'P2 COLORS', act: () => { this.p2.outfit = (this.p2.outfit + 1) % OUTFITS.length; this.p2.gloves = (this.p2.gloves + 3) % GLOVES.length; } },
+        { label: 'P2: ' + this.p2.name, act: () => { const n = ask('Player 2 name:', this.p2.name); if (n) this.p2.name = n.toUpperCase().replace(/[^A-Z0-9 .'!-]/g, '').slice(0, 14) || this.p2.name; } },
+        { label: 'P2 LOOK: ' + (familyMember(this.p2.fam) ? familyMember(this.p2.fam).short : 'COLORS ' + (this.p2.outfit + 1)), act: () => this.nextP2Look() },
         { label: '< ' + OPPONENTS[this.oppIdx].name + ' >', act: () => { this.oppIdx = (this.oppIdx + 1) % OPPONENTS.length; } },
         { label: 'START: ' + game.playerName + ' FIRST', act: () => this.startTurn(0) },
         { label: 'BACK', act: () => game.setScene('twoplayer') },

@@ -88,13 +88,13 @@ export class Fight {
       o.lastSpecial[m.name] = this.time;
       return { name: m.name, steps: m.seq.map(s => ({ ...s })) };
     }
-    return { name: null, steps: [{ type: m.type, tell: m.tell, fx: m.fx, say: m.say }] };
+    return { name: null, steps: [{ type: m.type, tell: m.tell, fx: m.fx, say: m.say, sayPick: m.sayPick }] };
   }
 
   startStep() {
     const o = this.o;
     const st = o.seq.steps[o.seqI];
-    st.side = st.side || (Math.random() < 0.5 ? 'L' : 'R');
+    st.side = this.opp.oneHand || st.side || (Math.random() < 0.5 ? 'L' : 'R');
     const roundF = [1, 0.94, 0.88][this.round - 1] || 0.88;
     st.tellMs = Math.max(360, st.tell * this.diff.tell * roundF * (this.tv ? 1.12 : 1));
     st.travel = st.travel || ATTACK_INFO[st.type].travel;
@@ -103,9 +103,11 @@ export class Fight {
     o.t = 0;
     o.step = st;
     this.sound.sfx(ATTACK_INFO[st.type].sfx);
-    const extra = { kiss: 'kiss', beep: 'robot', arr: 'arr', yawn: 'yawn', spark: 'zap', storm: 'zap', countdown: 'robot' }[st.fx];
+    const extra = { kiss: 'kiss', beep: 'robot', arr: 'arr', yawn: 'yawn', spark: 'zap', storm: 'zap', countdown: 'robot', giggle: 'giggle', tongue: 'giggle', sip: 'sip', puff: 'puff', sarge: 'arr', momlook: 'tell2', glint: 'flash' }[st.fx];
     if (extra) this.sound.sfx(extra);
-    if (st.say) this.say(st.say, Math.min(1500, st.tellMs + 300));
+    if (st.sayPick) this.say(pick(st.sayPick), Math.min(2600, st.tellMs + 900));
+    else if (st.say) this.say(st.say, Math.min(1500, st.tellMs + 300));
+    if (st.fx === 'count') { st.counted = 0; }
   }
 
   resolveAttack() {
@@ -450,6 +452,10 @@ export class Fight {
         }
         if (st.flash && !st.flashed && o.t >= st.tellMs - 40) { st.flashed = true; this.fx.flash('#ffffff', 1.1); this.sound.sfx('flash'); }
         if (st.fx === 'storm' && Math.random() < dt / 300) this.fx.flash('#c8d8ff', 0.35);
+        if (st.fx === 'count') {
+          const n = Math.min(3, 1 + Math.floor(o.t / st.tellMs * 3.2));
+          if (n > st.counted) { st.counted = n; this.sound.sfx('count'); }
+        }
         if (o.t >= st.tellMs) { o.state = 'strike'; o.t = 0; o.strikeAt = this.time; this.sound.sfx('swing'); }
         break;
       }
@@ -600,6 +606,31 @@ export class Fight {
         case 'arr': P.mouth = 'open'; break;
         case 'anchor': P.mouth = 'open'; break;
         case 'spark': case 'storm': P.mouth = 'smirk'; break;
+        case 'giggle': P.eyes = 'happy'; P.mouth = 'grin'; break;
+        case 'ladybug': P.eyes = 'happy'; P.mouth = 'smile'; break;
+        case 'stomp': P.mouth = 'open'; P.by += Math.abs(Math.sin(t / 90)) * -3; break;
+        case 'tongue': P.eyes = prog < 0.6 ? 'happy' : 'angry'; P.mouth = 'tongue'; break;
+        case 'twirl': P.eyes = 'happy'; P.mouth = 'grin'; P.hx += Math.sin(t / 80) * 3; break;
+        case 'tantrum': P.eyes = 'angry'; P.mouth = 'open'; P.bx += Math.sin(t / 35) * 2; break;
+        case 'glint': P.glint = prog > 0.25 && prog < 0.75; P.mouth = 'smirk'; break;
+        case 'slide': P.eyes = 'happy'; P.mouth = 'open'; break;
+        case 'corn': P.mouth = 'grin'; P.eyes = 'happy'; break;
+        case 'momlook': P.eyes = 'angry'; P.mouth = 'flat'; P.hy += 2; break;
+        case 'count': P.eyes = 'angry'; P.mouth = 'open'; break;
+        case 'dadjoke': P.eyes = prog < 0.7 ? 'happy' : 'angry'; P.mouth = prog < 0.7 ? 'grin' : 'open'; break;
+        case 'taco': P.mouth = prog < 0.45 ? 'open' : 'grin'; P.eyes = prog < 0.45 ? 'closed' : 'angry'; break;
+        case 'hug': P.eyes = 'happy'; P.mouth = 'smile'; break;
+        case 'cookie': P.eyes = prog < 0.7 ? 'happy' : 'angry'; P.mouth = prog < 0.7 ? 'smile' : 'grin'; break;
+        case 'puff': P.mouth = 'o'; P.eyes = 'half'; break;
+        case 'sarge': P.eyes = 'angry'; P.mouth = 'open'; break;
+        case 'sip': {
+          // the drink hand comes up to the mouth for a sip
+          const key = this.opp.look.drinkHand === 'R' ? 'gr' : 'gl', d = key === 'gr' ? 1 : -1;
+          const u = prog < 0.7 ? ease(Math.min(1, prog / 0.3)) : 1 - ease((prog - 0.7) / 0.3);
+          P[key] = { x: lerp(P[key].x, d * 6, u), y: lerp(P[key].y, -12, u), s: lerp(P[key].s, 1.1, u) };
+          P.eyes = prog < 0.7 ? 'closed' : 'angry'; P.mouth = prog < 0.7 ? 'flat' : 'grin';
+          break;
+        }
       }
     } else if (o.state === 'strike' && st) {
       const fr = ATTACK_FRAMES[st.type];
@@ -657,7 +688,7 @@ export class Fight {
     const cur = o.pose;
     const k = snap ? 1 : 1 - Math.exp(-dt / 45);
     const out = blendPose(cur, P, k);
-    for (const key of ['eyes', 'mouth', 'flash', 'look', 'panel', 'glow', 'antennaSpin', 'steam']) out[key] = P[key];
+    for (const key of ['eyes', 'mouth', 'flash', 'look', 'panel', 'glow', 'antennaSpin', 'steam', 'glint']) out[key] = P[key];
     o.pose = out;
   }
 
@@ -821,6 +852,81 @@ export class Fight {
         break;
       case 'anchor':
         g.otext('!', gx, gy - 22, '#ff4040', 2, 'center');
+        break;
+      case 'giggle':
+        if (prog < 0.8) for (let i = 0; i < 2; i++) { const ph = ((t / 700) + i / 2) % 1; g.otext('HEE', h.x + 18 + ph * 8, h.y - 6 - ph * 18, '#ff9ac0', 1); }
+        break;
+      case 'ladybug':
+        for (let i = 0; i < 3; i++) {
+          const a = t / 220 + i * 2.1, x = h.x + Math.cos(a) * 26, y = h.y - 4 + Math.sin(a * 1.3) * 12;
+          g.oval(x, y, 2.6, 2.2, '#e23a3a', '#000', 1); g.rect(x - 0.5, y - 2, 1, 4, '#000'); g.rect(x - 2, y - 1, 1, 1, '#000'); g.rect(x + 1, y, 1, 1, '#000');
+        }
+        break;
+      case 'stomp':
+        for (let i = 0; i < 6; i++) { const a = Math.PI + (i / 5) * Math.PI, r = 30 + (t / 8 % 20); g.oval(ox + Math.cos(a) * r * 1.6, 186 + Math.sin(a) * r * 0.5, 2, 3, '#5ab8ff', '#1a4a8a', 1); }
+        break;
+      case 'tantrum':
+        for (const d of [-1, 1]) for (let i = 0; i < 2; i++) { const ph = ((t / 350) + i / 2) % 1; g.alpha(1 - ph, () => g.ellipse(h.x + d * (20 + ph * 8), h.y - 8 - ph * 12, 3 + ph * 3, 2 + ph * 2, '#ffffff')); }
+        g.otext('!', h.x + 22, h.y - 26, '#ff4040', 2, 'center');
+        break;
+      case 'twirl':
+        for (let i = 0; i < 4; i++) { const a = t / 120 + i * 1.6; drawStar(g, h.x + Math.cos(a) * 26, h.y + 30 + Math.sin(a) * 8, i % 2 ? '#fff' : '#c9a8ec'); }
+        break;
+      case 'glint':
+        if (prog > 0.25 && prog < 0.8) { drawStar(g, h.x - 8, h.y - 6, '#ffffff', true); drawStar(g, h.x + 9, h.y - 4, '#ffffff'); }
+        break;
+      case 'slide':
+        for (let i = 0; i < 4; i++) g.rect(h.x - 30 + i * 4, h.y + 20 + i * 9, 18, 1, 'rgba(255,255,255,0.7)');
+        break;
+      case 'corn':
+        for (let i = 0; i < 10; i++) { const ph = ((t / 900) + i / 10) % 1, a = i * 2.4; g.rect(h.x + Math.cos(a) * (10 + ph * 40), h.y + 20 - ph * 50 + ph * ph * 40, 2, 3, i % 3 ? '#ffd84a' : '#e8a020'); }
+        break;
+      case 'momlook':
+        g.otext('!!', h.x + 26, h.y - 22, '#ff4040', 2, 'center');
+        for (const d of [-1, 1]) g.line(h.x + d * 6, h.y - 2, h.x + d * 26, h.y + 4, '#ff4040');
+        break;
+      case 'count': {
+        const n = Math.min(3, 1 + Math.floor(prog * 3.2));
+        g.otext(['1', '2', '2 1/2'][n - 1], h.x + 34, h.y - 18, n === 3 ? '#ff4040' : '#ffd84a', 2, 'center');
+        break;
+      }
+      case 'dadjoke':
+        if (prog > 0.7) g.otext('BA-DUM-TSS!', h.x, h.y - 26, '#ffd84a', 1, 'center');
+        break;
+      case 'taco': case 'cookie': {
+        const other = st.side === 'L' ? P.gr : P.gl;
+        const px = ox + (P.bx + other.x * 1.2) * OPP_S, py = oy + (P.by + other.y - 18) * OPP_S;
+        if (st.fx === 'taco') {
+          g.poly([px - 10, py + 4, px + 10, py + 4, px + 8, py - 2, px + 4, py - 6, px - 4, py - 6, px - 8, py - 2], '#000');
+          g.poly([px - 9, py + 3, px + 9, py + 3, px + 7, py - 2, px + 3, py - 5, px - 3, py - 5, px - 7, py - 2], '#f0c040');
+          g.rect(px - 7, py - 4, 14, 2, '#3fbf5a'); g.rect(px - 5, py - 5, 3, 2, '#e23b3b'); g.rect(px + 2, py - 5, 3, 2, '#e23b3b');
+        } else {
+          g.oval(px, py, 7, 7, '#c8904a', '#000', 1);
+          for (const [dx, dy] of [[-3, -2], [2, -3], [3, 2], [-2, 3], [0, 0]]) g.rect(px + dx, py + dy, 2, 2, '#4a2a10');
+        }
+        break;
+      }
+      case 'hug':
+        for (let i = 0; i < 4; i++) {
+          const ph = ((t / 900) + i / 4) % 1, x = h.x + (i - 1.5) * 16, y = h.y + 10 - ph * 34;
+          g.alpha(1 - ph, () => { g.ellipse(x - 2, y, 2.4, 2.4, '#ff4f9a'); g.ellipse(x + 2, y, 2.4, 2.4, '#ff4f9a'); g.poly([x - 4.4, y + 0.5, x + 4.4, y + 0.5, x, y + 5], '#ff4f9a'); });
+        }
+        break;
+      case 'puff': {
+        // smoke rings floating toward the player
+        for (let i = 0; i < 3; i++) {
+          const ph = ((prog * 1.4) + i / 3) % 1, r = 4 + ph * 16;
+          const x = lerp(h.x + 12, g.W / 2 + this.p.pose.x * 0.5, ph), y = lerp(h.y + 8, 110, ph);
+          g.alpha(0.85 * (1 - ph * 0.7), () => { g.ellipse(x, y, r, r * 0.75, '#e4e4e4'); g.ellipse(x, y, r * 0.55, r * 0.4, '#8a8a8a'); });
+        }
+        break;
+      }
+      case 'sarge':
+        g.otext('!', h.x - 22, h.y - 26, '#ffd84a', 2, 'center');
+        g.otext('!', h.x + 22, h.y - 26, '#ffd84a', 2, 'center');
+        break;
+      case 'sip':
+        if (prog < 0.7) g.otext('SIP', h.x - 24, h.y - 20, '#e8a040', 1, 'center');
         break;
       case 'spark': case 'storm':
         for (let i = 0; i < 5; i++) {

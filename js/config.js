@@ -1,15 +1,17 @@
+import { familyMember } from './family.js';
+
 // Personal settings. The player's name and the defaults can be changed here,
 // and most of them can also be changed in the game's MY BOXER and SETTINGS screens.
 
 export const PLAYER_NAME = 'ODESZA';
-export const DEFAULT_COACH = 'GRANDPA';
-export const HOME_GYM = "GRANDPA'S GYM";
+export const DEFAULT_COACH = 'PAPA TOWNSEND';
+export const HOME_GYM = 'TOWNSEND GYM';
 
 // The match relay for the online 2-player modes (see relay/ in this folder).
 export const RELAY_URL = 'wss://play.odeszaknockout.com';
 
 export const NICKNAMES = ['THE COMET', 'THE STORM', 'LIGHTNING FIST', 'THE PHOENIX', 'FIREWORK', 'THE HURRICANE', 'SUPERNOVA', 'THE ROCKET', 'NO NICKNAME'];
-export const COACH_NAMES = ['GRANDPA', 'PAPA', 'POPS', 'GRAMPS', 'GRANDDAD', 'COACH'];
+export const COACH_NAMES = ['PAPA TOWNSEND', 'BUBBIE', 'MOM', 'DAD', 'GRANDPA', 'COACH'];
 export const SKIN_TONES = ['#f6d3b3', '#eab48e', '#d39a6c', '#b57a4e', '#8d5a3b', '#5e3b26'];
 export const HAIR_COLORS = [
   ['DARK BROWN', '#4a2c1a'], ['BLACK', '#1c1414'], ['BROWN', '#7a4a26'], ['AUBURN', '#9a3a1c'], ['RED', '#c8431c'],
@@ -24,6 +26,7 @@ export const GLOVES = [
 ];
 
 export const DEFAULT_SETTINGS = {
+  family: '',      // a FAMILY member id (family.js) to box as, or '' for a custom boxer
   name: PLAYER_NAME,
   spokenName: 'Odesza',
   nickIndex: 0,
@@ -45,6 +48,8 @@ export const DEFAULT_SETTINGS = {
 };
 
 export function makeLook(st) {
+  const fam = st.family && familyMember(st.family);
+  if (fam) return { ...fam.look, short: fam.short };
   const outfit = OUTFITS[st.outfit % OUTFITS.length][1];
   const gloves = GLOVES[st.gloves % GLOVES.length][1];
   const hair = HAIR_COLORS[st.hairColor % HAIR_COLORS.length][1];

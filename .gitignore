@@ -4,3 +4,4 @@ node_modules/
 .claude/
 relay/.wrangler/
 test-2p.html
+test-roster.html

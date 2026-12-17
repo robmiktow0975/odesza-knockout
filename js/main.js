@@ -3,6 +3,7 @@ import { Sound } from './audio.js';
 import { Input } from './input.js';
 import { PoseTracker, MotionDetector, DEFAULT_CALIB } from './pose.js';
 import { OPPONENTS } from './opponents.js';
+import { familyMember } from './family.js';
 import { DEFAULT_SETTINGS, NICKNAMES, makeLook, PLAYER_NAME } from './config.js';
 import { TitleScene, LoadingScene, BoxerScene, SetupScene, MenuScene, HowToScene, CircuitScene, SettingsScene, IntroScene, FightScene, ResultsScene, ChampionScene } from './scenes.js';
 import { TwoPlayerScene, LobbyScene, VsIntroScene, VersusScene, VsResultsScene, RaceResultsScene, TurnsScene } from './versus.js';
@@ -25,6 +26,7 @@ function loadSave() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return base;
     const s = JSON.parse(raw);
+    if (s.settings && s.settings.coachName === 'GRANDPA') s.settings.coachName = 'PAPA TOWNSEND';
     return {
       settings: { ...base.settings, ...(s.settings || {}) },
       career: { ...base.career, ...(s.career || {}) },
@@ -54,8 +56,8 @@ const game = {
   matchHook: null,
   get playerName() { return this.as ? this.as.name : (save.settings.name || PLAYER_NAME).toUpperCase(); },
   get spokenName() { return this.as ? this.as.spoken : save.settings.spokenName || this.playerName; },
-  get coachName() { return (save.settings.coachName || 'GRANDPA').toUpperCase(); },
-  get nickname() { if (this.as) return this.as.nick; const n = NICKNAMES[save.settings.nickIndex % NICKNAMES.length]; return n === 'NO NICKNAME' ? '' : n; },
+  get coachName() { return (save.settings.coachName || 'PAPA TOWNSEND').toUpperCase(); },
+  get nickname() { if (this.as) return this.as.nick; const fm = familyMember(save.settings.family); if (fm) return fm.nick; const n = NICKNAMES[save.settings.nickIndex % NICKNAMES.length]; return n === 'NO NICKNAME' ? '' : n; },
   look: null,
   frontLook: null,
 

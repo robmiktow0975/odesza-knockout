@@ -2,6 +2,7 @@
 // the fight wrapper, results, and the championship celebration.
 import { basePose, POSES, blendPose, drawBoxer, drawPlayerBack, playerPose, drawArena, Effects, drawStar, drawBelt } from './art.js';
 import { OPPONENTS, fill } from './opponents.js';
+import { FAMILY, familyMember } from './family.js';
 import { Fight } from './fight.js';
 import { clamp, lerp, ease, pick } from './gfx.js';
 import { NICKNAMES, COACH_NAMES, SKIN_TONES, HAIR_COLORS, HAIR_STYLES, OUTFITS, GLOVES, HOME_GYM, DEFAULT_SETTINGS } from './config.js';
@@ -63,7 +64,8 @@ export function hintLine(g, text, short) {
   g.text(text, g.W / 2, g.H - 9, '#aaaaaa', 1, 'center');
 }
 
-export function goldTitle(g, text, x, y, scale) {
+export function goldTitle(g, text, x, y, scale, maxW) {
+  while (scale > 1 && g.textWidth(text, scale) > (maxW || g.W - 8)) scale--;
   g.otext(text, x, y, '#f0a020', scale, 'center', '#2a0a00');
   const b = g.b;
   b.save();
@@ -167,23 +169,40 @@ export class BoxerScene {
   enter(arg) {
     this.t = 0;
     this.next = arg && arg.next;
+    this.sel = 0;
+    this.makeRows();
+    this.game.input.touchButtons = [];
+  }
+  makeRows() {
+    const custom = !familyMember(this.game.save.settings.family);
     this.rows = [
+      { label: 'BOXER', kind: 'family' },
       { label: 'NAME', kind: 'text', key: 'name' },
-      { label: 'NICKNAME', kind: 'list', key: 'nickIndex', list: NICKNAMES },
-      { label: 'SKIN', kind: 'list', key: 'skin', list: SKIN_TONES.map((c, i) => 'TONE ' + (i + 1)) },
-      { label: 'HAIR', kind: 'list', key: 'hairColor', list: HAIR_COLORS.map(h => h[0]) },
-      { label: 'STYLE', kind: 'list', key: 'hairStyle', list: HAIR_STYLES.map(h => h[0]) },
-      { label: 'OUTFIT', kind: 'list', key: 'outfit', list: OUTFITS.map(h => h[0]) },
-      { label: 'GLOVES', kind: 'list', key: 'gloves', list: GLOVES.map(h => h[0]) },
+      ...(custom ? [
+        { label: 'NICKNAME', kind: 'list', key: 'nickIndex', list: NICKNAMES },
+        { label: 'SKIN', kind: 'list', key: 'skin', list: SKIN_TONES.map((c, i) => 'TONE ' + (i + 1)) },
+        { label: 'HAIR', kind: 'list', key: 'hairColor', list: HAIR_COLORS.map(h => h[0]) },
+        { label: 'STYLE', kind: 'list', key: 'hairStyle', list: HAIR_STYLES.map(h => h[0]) },
+        { label: 'OUTFIT', kind: 'list', key: 'outfit', list: OUTFITS.map(h => h[0]) },
+        { label: 'GLOVES', kind: 'list', key: 'gloves', list: GLOVES.map(h => h[0]) },
+      ] : []),
       { label: 'COACH', kind: 'coach', key: 'coachName' },
       { label: 'DONE', kind: 'done' },
     ];
-    this.sel = 0;
-    this.game.input.touchButtons = [];
+    this.sel = Math.min(this.sel, this.rows.length - 1);
   }
   change(row, d) {
     const st = this.game.save.settings;
-    if (row.kind === 'list') { st[row.key] = (st[row.key] + d + row.list.length) % row.list.length; }
+    if (row.kind === 'family') {
+      const ids = ['', ...FAMILY.map(m => m.id)];
+      const i = Math.max(0, ids.indexOf(st.family || ''));
+      st.family = ids[(i + d + ids.length) % ids.length];
+      const m = familyMember(st.family);
+      if (m) {
+        st.name = m.name; st.spokenName = m.spoken;
+      }
+      this.makeRows();
+    } else if (row.kind === 'list') { st[row.key] = (st[row.key] + d + row.list.length) % row.list.length; }
     else if (row.kind === 'coach') {
       const i = COACH_NAMES.indexOf(st.coachName);
       st.coachName = COACH_NAMES[(i + d + COACH_NAMES.length) % COACH_NAMES.length];
@@ -198,7 +217,7 @@ export class BoxerScene {
       if (v && v.trim()) { st.name = v.trim().toUpperCase().slice(0, 9); st.spokenName = v.trim(); this.game.settingsChanged(); }
     } else if (row.kind === 'coach') {
       const v = ask("Coach's name (who's in your corner?):", st.coachName);
-      if (v && v.trim()) { st.coachName = v.trim().toUpperCase().slice(0, 12); this.game.settingsChanged(); }
+      if (v && v.trim()) { st.coachName = v.trim().toUpperCase().slice(0, 14); this.game.settingsChanged(); }
     } else if (row.kind === 'done') {
       this.game.save.boxerMade = true;
       this.game.persist();
@@ -209,7 +228,8 @@ export class BoxerScene {
   }
   layout(g) {
     const x = Math.round(g.W * 0.42), w = g.W - x - 8;
-    return this.rows.map((r, i) => ({ x, y: 26 + i * 17, w, h: 15, row: r }));
+    const step = this.rows.length > 9 ? 16 : 17;
+    return this.rows.map((r, i) => ({ x, y: 24 + i * step, w, h: step - 2, row: r }));
   }
   update(dt, events) {
     this.t += dt;
@@ -220,7 +240,7 @@ export class BoxerScene {
       else if (e.type === 'nav' && e.dir === 'down') { this.sel = (this.sel + 1) % this.rows.length; this.game.sound.sfx('move'); }
       else if (e.type === 'nav' && e.dir === 'left') this.change(this.rows[this.sel], -1);
       else if (e.type === 'nav' && e.dir === 'right') this.change(this.rows[this.sel], 1);
-      else if (e.type === 'punch') { const r = this.rows[this.sel]; if (r.kind === 'list' || r.kind === 'coach') this.change(r, e.side === 'L' ? -1 : 1); }
+      else if (e.type === 'punch') { const r = this.rows[this.sel]; if (r.kind === 'list' || r.kind === 'coach' || r.kind === 'family') this.change(r, e.side === 'L' ? -1 : 1); }
       else if (e.type === 'star') { this.sel = (this.sel + 1) % this.rows.length; this.game.sound.sfx('move'); if (this.rows[this.sel].kind === 'done' && false) this.activate(this.rows[this.sel]); }
       else if (e.type === 'confirm') this.activate(this.rows[this.sel]);
       else if (e.type === 'back') this.activate(this.rows[this.rows.length - 1]);
@@ -229,7 +249,7 @@ export class BoxerScene {
         if (i < 0) continue;
         this.sel = i;
         const b = L[i], r = b.row;
-        if (r.kind === 'list' || r.kind === 'coach') {
+        if (r.kind === 'list' || r.kind === 'coach' || r.kind === 'family') {
           if (e.x < b.x + 16) this.change(r, -1);
           else if (e.x > b.x + b.w - 16) this.change(r, 1);
           else this.activate(r);
@@ -251,14 +271,15 @@ export class BoxerScene {
       const r = b.row, selected = i === this.sel;
       g.panel(b.x, b.y, b.w, b.h, selected ? '#3a2470' : '#1a1030', selected ? '#ffd84a' : '#5a4a80', null);
       if (r.kind === 'done') { g.text('DONE - LET\'S FIGHT!', b.x + b.w / 2, b.y + 4, selected ? '#ffd84a' : '#8dff6a', 1, 'center'); return; }
-      g.text(r.label, b.x + 5, b.y + 4, '#aaaaaa');
       let val = '';
       if (r.kind === 'text') val = st.name;
       else if (r.kind === 'coach') val = st.coachName;
+      else if (r.kind === 'family') { const m = familyMember(st.family); val = m ? m.name : 'MAKE MY OWN'; }
       else val = r.list[st[r.key]];
+      g.text(r.label, b.x + 5, b.y + 4, '#aaaaaa');
       const vx = b.x + Math.round(b.w * 0.62);
       if (r.kind !== 'text') { g.text('<', b.x + Math.round(b.w * 0.33), b.y + 4, '#ffd84a'); g.text('>', b.x + b.w - 8, b.y + 4, '#ffd84a'); }
-      g.text(val.slice(0, 13), vx, b.y + 4, '#ffffff', 1, 'center');
+      g.text(val.slice(0, 14), vx, b.y + 4, r.kind === 'family' ? '#ffd84a' : '#ffffff', 1, 'center');
       if (r.key === 'skin') g.rect(b.x + b.w - 20, b.y + 4, 7, 7, SKIN_TONES[st.skin]);
       if (r.key === 'hairColor') g.rect(b.x + b.w - 20, b.y + 4, 7, 7, HAIR_COLORS[st.hairColor][1]);
       if (r.key === 'outfit') g.rect(b.x + b.w - 20, b.y + 4, 7, 7, OUTFITS[st.outfit][1]);
@@ -464,7 +485,7 @@ export class MenuScene {
   constructor(game) { this.game = game; }
   enter() {
     this.t = 0;
-    this.nav = this.nav || new Nav(6);
+    this.nav = this.nav || new Nav(7);
     this.game.input.touchButtons = [];
     this.game.clearMatch();
     this.game.sound.playMusic('title');
@@ -474,6 +495,7 @@ export class MenuScene {
     return [
       { label: next ? 'FIGHT: ' + next.name : 'DEFEND YOUR TITLE', act: () => this.game.setScene('intro', { opp: next || OPPONENTS[OPPONENTS.length - 1] }) },
       { label: 'THE CIRCUIT', act: () => this.game.setScene('circuit') },
+      { label: 'FAMILY CIRCUIT', act: () => this.game.setScene('circuit', { family: true }) },
       { label: '2 PLAYERS', act: () => this.game.setScene('twoplayer') },
       { label: 'MY BOXER', act: () => this.game.setScene('boxer') },
       { label: 'TRAIN MY MOVES', act: () => this.game.controlMode === 'camera' ? this.game.setScene('setup', { train: true }) : this.game.setScene('howto') },
@@ -485,7 +507,7 @@ export class MenuScene {
     const g = this.game.gfx;
     const items = this.items();
     const bw = Math.min(150, Math.round(g.W * 0.5));
-    this.buttons = items.map((it, i) => ({ x: 10, y: 52 + i * 20, w: bw, h: 17, label: it.label }));
+    this.buttons = items.map((it, i) => ({ x: 10, y: 51 + i * 18, w: bw, h: 16, label: it.label }));
     for (const e of events) {
       const i = this.nav.handle(e, this.game, this.buttons);
       if (i >= 0) { items[i].act(); return; }
@@ -494,7 +516,7 @@ export class MenuScene {
   draw(g) {
     const t = this.t, W = g.W, game = this.game;
     menuBg(g, t);
-    goldTitle(g, game.playerName, 10 + Math.min(150, Math.round(g.W * 0.5)) / 2, 6, 3);
+    goldTitle(g, game.playerName, 10 + Math.min(150, Math.round(g.W * 0.5)) / 2, 6 + (game.playerName.length > 8 ? 4 : 0), 3, Math.min(150, Math.round(g.W * 0.5)));
     g.text(game.nickname ? '"' + game.nickname + '"' : '', 10 + Math.min(150, Math.round(W * 0.5)) / 2, 30, '#5ef0ff', 1, 'center');
     const c = game.save.career, r = game.save.records;
     g.text('RECORD ' + c.wins + '-' + c.losses + (c.champion ? '  * CHAMPION *' : ''), 10 + Math.min(150, Math.round(W * 0.5)) / 2, 41, '#ffd84a', 1, 'center');
@@ -546,8 +568,14 @@ export class HowToScene {
 // ------------------------------------------------------------------ The Circuit (pick an opponent)
 export class CircuitScene {
   constructor(game) { this.game = game; }
-  enter() { this.t = 0; this.idx = Math.max(0, OPPONENTS.indexOf(this.game.nextOpponent() || OPPONENTS[0])); this.game.input.touchButtons = []; }
-  unlocked(i) { return i === 0 || this.game.save.career.beaten.includes(OPPONENTS[i - 1].id); }
+  enter(arg) {
+    this.t = 0;
+    this.fam = !!(arg && arg.family);
+    this.idx = this.fam ? 0 : Math.max(0, OPPONENTS.indexOf(this.game.nextOpponent() || OPPONENTS[0]));
+    this.game.input.touchButtons = [];
+  }
+  get list() { return this.fam ? FAMILY : OPPONENTS; }
+  unlocked(i) { return this.fam || i === 0 || this.game.save.career.beaten.includes(OPPONENTS[i - 1].id); }
   update(dt, events) {
     this.t += dt;
     const g = this.game.gfx, W = g.W, H = g.H;
@@ -556,25 +584,29 @@ export class CircuitScene {
       next: { x: W - 28, y: 70, w: 24, h: 40, label: '>' },
       fight: { x: W - 108, y: H - 24, w: 100, h: 18, label: this.unlocked(this.idx) ? 'FIGHT!' : 'LOCKED' },
       back: { x: 6, y: H - 22, w: 50, h: 16, label: 'BACK' },
+      swap: { x: 60, y: H - 22, w: Math.min(110, W - 172), h: 16, label: this.fam ? 'NEON CIRCUIT' : 'FAMILY CIRCUIT' },
     };
-    const go = d => { this.idx = (this.idx + d + OPPONENTS.length) % OPPONENTS.length; this.game.sound.sfx('move'); };
+    const list = this.list;
+    const go = d => { this.idx = (this.idx + d + list.length) % list.length; this.game.sound.sfx('move'); };
     for (const e of events) {
       if ((e.type === 'nav' && e.dir === 'left') || (e.type === 'punch' && e.side === 'L') || (e.type === 'tap' && hit(this.btn.prev, e))) go(-1);
       else if ((e.type === 'nav' && e.dir === 'right') || (e.type === 'punch' && e.side === 'R') || (e.type === 'tap' && hit(this.btn.next, e))) go(1);
       else if (e.type === 'back' || (e.type === 'tap' && hit(this.btn.back, e))) { this.game.sound.sfx('select'); this.game.setScene('menu'); return; }
+      else if ((e.type === 'nav' && (e.dir === 'up' || e.dir === 'down')) || (e.type === 'tap' && hit(this.btn.swap, e))) { this.game.sound.sfx('select'); this.enter({ family: !this.fam }); return; }
       else if (e.type === 'star' || e.type === 'confirm' || (e.type === 'tap' && hit(this.btn.fight, e))) {
-        if (this.unlocked(this.idx)) { this.game.sound.sfx('select'); this.game.setScene('intro', { opp: OPPONENTS[this.idx] }); return; }
+        if (this.unlocked(this.idx)) { this.game.sound.sfx('select'); this.game.setScene('intro', { opp: list[this.idx] }); return; }
         this.game.sound.sfx('blocked');
       }
     }
   }
   draw(g) {
-    const t = this.t, W = g.W, H = g.H, opp = OPPONENTS[this.idx];
+    const list = this.list;
+    const t = this.t, W = g.W, H = g.H, opp = list[this.idx];
     menuBg(g, t);
-    g.otext('THE NEON CIRCUIT', W / 2, 5, '#ffd84a', 2, 'center');
-    for (let i = 0; i < OPPONENTS.length; i++) {
-      const x = W / 2 - (OPPONENTS.length - 1) * 8 + i * 16;
-      const beaten = this.game.save.career.beaten.includes(OPPONENTS[i].id);
+    g.otext(this.fam ? 'THE FAMILY CIRCUIT' : 'THE NEON CIRCUIT', W / 2, 5, this.fam ? '#ff9ac0' : '#ffd84a', 2, 'center');
+    for (let i = 0; i < list.length; i++) {
+      const x = W / 2 - (list.length - 1) * 8 + i * 16;
+      const beaten = this.game.save.career.beaten.includes(list[i].id);
       g.rect(x - 3, 22, 6, 6, i === this.idx ? '#ffd84a' : beaten ? '#8dff6a' : this.unlocked(i) ? '#ffffff' : '#444');
     }
     const un = this.unlocked(this.idx);
@@ -586,7 +618,7 @@ export class CircuitScene {
     }
     const tx = Math.round(W * 0.53), tw = W - tx - 32;
     let y = 36;
-    g.text('#' + (this.idx + 1) + ' OF ' + OPPONENTS.length, tx, y, '#aaaaaa'); y += 11;
+    g.text('#' + (this.idx + 1) + ' OF ' + list.length, tx, y, '#aaaaaa'); y += 11;
     if (un) {
       for (const ln of g.wrap(opp.name, tw)) { g.otext(ln, tx, y, '#ffffff', 1); y += 10; }
       y += g.paragraph('"' + opp.nick + '"', tx, y, tw, '#5ef0ff') + 5;
@@ -604,7 +636,7 @@ export class CircuitScene {
       g.otext('???', tx, y, '#ffffff', 1); y += 16;
       g.paragraph('Beat ' + OPPONENTS[this.idx - 1].name + ' to unlock.', tx, y, tw, '#aaaaaa');
     }
-    for (const k of ['prev', 'next', 'back']) drawButton(g, this.btn[k], false, t);
+    for (const k of ['prev', 'next', 'back', 'swap']) drawButton(g, this.btn[k], false, t);
     drawButton(g, this.btn.fight, un, t);
   }
 }
@@ -743,7 +775,7 @@ export class IntroScene {
       const tx = 10, tw = Math.round(W * 0.48);
       g.panel(tx - 4, 24, tw, 118, 'rgba(15,8,35,0.92)', '#5ef0ff');
       g.text('IN THE BLUE CORNER', tx + 2, 30, '#aaaaaa');
-      goldTitle(g, game.playerName, tx + tw / 2 - 2, 44, 2);
+      goldTitle(g, game.playerName, tx + tw / 2 - 2, 44, 2, tw - 6);
       g.text(game.nickname ? '"' + game.nickname + '"' : '', tx + tw / 2 - 2, 64, '#5ef0ff', 1, 'center');
       g.text('FROM: ' + HOME_GYM, tx + 2, 80, '#ffd84a');
       const c = game.save.career;
@@ -825,7 +857,9 @@ export class ResultsScene {
         const prev = r.fastestKO[opp.id];
         if (!prev || res.time < prev) { r.fastestKO[opp.id] = res.time; if (prev) this.newRecords.push('FASTEST KO OF ' + opp.name); }
       }
-      if (!c.beaten.includes(opp.id)) {
+      if (opp.family) {
+        if (!c.beaten.includes(opp.id)) c.beaten.push(opp.id);
+      } else if (!c.beaten.includes(opp.id)) {
         c.beaten.push(opp.id);
         const i = OPPONENTS.indexOf(opp);
         if (i < OPPONENTS.length - 1) this.unlocked = OPPONENTS[i + 1];
@@ -833,7 +867,8 @@ export class ResultsScene {
       }
     } else c.losses++;
     game.persist();
-    const next = this.win ? game.nextOpponent() : null;
+    const fi = FAMILY.indexOf(opp);
+    const next = !this.win ? null : opp.family ? FAMILY[fi + 1] || null : game.nextOpponent();
     this.items = [];
     if (this.champion) this.items.push({ label: 'CELEBRATE!', act: () => game.setScene('champion') });
     else if (this.win && next) this.items.push({ label: 'NEXT: ' + next.name, act: () => game.setScene('intro', { opp: next }) });

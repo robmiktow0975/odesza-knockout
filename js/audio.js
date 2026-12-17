@@ -191,6 +191,9 @@ export class Sound {
       case 'ok': [784, 988, 1175].forEach((f, i) => this.osc('p25', f, t + i * 0.07, 0.1, 0.18)); break;
       case 'kiss': this.osc('sine', 1200, t, 0.1, 0.25, null, 2400); break;
       case 'arr': this.osc('sawtooth', 160, t, 0.25, 0.12, null, 110); break;
+      case 'giggle': [1100, 1400, 1150, 1500].forEach((q, i) => this.osc('triangle', q, t + i * 0.07, 0.05, 0.16)); break;
+      case 'sip': this.noise(t, 0.35, 0.25, null, 'bandpass', 700, 1400, 3); break;
+      case 'puff': this.noise(t, 0.4, 0.22, null, 'lowpass', 900, 300, 1); break;
       case 'yawn': this.osc('triangle', 300, t, 0.5, 0.25, null, 150); break;
     }
   }
