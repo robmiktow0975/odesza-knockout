@@ -21,49 +21,64 @@ function parseLine(str) {
   return { ev, steps: toks.length };
 }
 
-// All music below is original.
+// All music below is original: 80s training-montage style anthems written for
+// this game (power chords, chugging bass, big gated snare). Lines:
+//   lead/bass/chords: notes like E5, '-' holds, '.' rests, 'A2+E3' plays a chord.
+//   drums: k kick, s snare, S big snare, h hi-hat, c crash, t tom.
+// A shorter line repeats under a longer one.
 const SONGS = {
+  // "Rise of the Comet" - the title anthem, E minor.
   title: {
-    bpm: 132, loop: true,
-    lead: 'D5 - A4 - D5 F5 E5 D5 | C5 - A4 - C5 E5 D5 C5 | A#4 - F4 - A#4 D5 C5 A#4 | A4 - - - C#5 - E5 - | F5 - E5 - D5 - A4 - | G4 A4 A#4 C5 D5 - - - | E5 - D5 - C#5 - A4 - | D5 - - - . . . .',
-    bass: 'D3 D3 D4 D3 D3 D3 D4 D3 | C3 C3 C4 C3 C3 C3 C4 C3 | A#2 A#2 A#3 A#2 A#2 A#2 A#3 A#2 | A2 A2 A3 A2 A2 A2 A3 A2 | D3 D3 D4 D3 D3 D3 D4 D3 | G2 G2 G3 G2 G2 G2 G3 G2 | A2 A2 A3 A2 A2 A2 A3 A2 | D3 D3 D4 D3 A2 A2 A3 A2',
-    drums: 'k h s h k k s h | k h s h k k s h | k h s h k k s h | k h s h k s s s | k h s h k k s h | k h s h k k s h | k h s h k k s h | k s k s s s s s',
+    bpm: 138, loop: true,
+    lead: 'E5 - - B4 E5 - G5 - | G5 - F#5 - E5 - D5 - | D5 - - A4 D5 - F#5 - | F#5 - - - D#5 - B4 - | E5 - - B4 E5 - G5 - | A5 - G5 - E5 - C5 - | D5 - E5 - F#5 - A5 - | B5 - - - - - . . | E6 - - D6 C6 - B5 - | A5 - - G5 F#5 - D5 - | E5 - G5 - B5 - E6 - | D6 - B5 - G5 - . . | C6 - - B5 A5 - G5 - | F#5 - G5 - A5 - D6 - | D#6 - - - F#5 - B5 - | B5 - A5 - G5 - F#5 -',
+    bass: 'E2 E2 E2 E2 E2 E2 E3 E2 | C2 C2 C2 C2 C2 C2 C3 C2 | D2 D2 D2 D2 D2 D2 D3 D2 | B1 B1 B1 B1 B1 B1 B2 B1 | E2 E2 E2 E2 E2 E2 E3 E2 | C2 C2 C2 C2 C2 C2 C3 C2 | D2 D2 D2 D2 D2 D2 D3 D2 | B1 B1 B1 B1 B2 B2 B1 B1 | C2 C2 C2 C2 C2 C2 C3 C2 | D2 D2 D2 D2 D2 D2 D3 D2 | E2 E2 E2 E2 E2 E2 E3 E2 | E2 E2 E2 E2 E2 E2 E3 E2 | C2 C2 C2 C2 C2 C2 C3 C2 | D2 D2 D2 D2 D2 D2 D3 D2 | B1 B1 B1 B1 B1 B1 B2 B1 | B1 B1 B1 B1 B2 B2 B2 B2',
+    chords: 'E3+B3+E4 - - - - - E3+B3+E4 - | C3+G3+C4 - - - - - C3+G3+C4 - | D3+A3+D4 - - - - - D3+A3+D4 - | B2+F#3+B3 - - - - - B2+F#3+B3 - | E3+B3+E4 - - - - - E3+B3+E4 - | C3+G3+C4 - - - - - C3+G3+C4 - | D3+A3+D4 - - - - - D3+A3+D4 - | B2+F#3+B3 - - - B2+F#3+B3 - B2+F#3+B3 - | C3+G3+C4 - - - - - - - | D3+A3+D4 - - - - - - - | E3+B3+E4 - - - - - - - | E3+B3+E4 - - - E3+B3+E4 . E3+B3+E4 . | C3+G3+C4 - - - - - - - | D3+A3+D4 - - - - - - - | B2+F#3+B3 - - - - - - - | B2+F#3+B3 . B2+F#3+B3 . B2+F#3+B3 B2+F#3+B3 B2+F#3+B3 B2+F#3+B3',
+    drums: 'c . h . S . h . | k . h k S . h . | k . h . S . h . | k . h k S . t t | k . h . S . h . | k . h k S . h . | k . h . S . h . | k k S . t t S S | c . h . S . h k | k . h . S . h . | k . h . S . h k | k . h . S . S . | c . h . S . h k | k . h . S . h . | k . h . S . h . | k S k S t t S S',
   },
+  // "Eye on the Belt" - driving fight music, A minor.
   fight: {
-    bpm: 152, loop: true,
-    lead: 'E5 . E5 G5 . E5 D5 . | E5 . E5 G5 A5 G5 E5 D5 | C5 . C5 E5 . C5 B4 . | C5 D5 E5 - D5 - B4 - | E5 . E5 G5 . E5 D5 . | E5 . G5 A5 B5 A5 G5 E5 | F#5 . F#5 E5 . D5 B4 . | E5 - - - . B4 D5 F#5',
-    bass: 'E2 E2 E3 E2 E2 E2 E3 E2 | E2 E2 E3 E2 E2 E2 E3 E2 | C2 C2 C3 C2 C2 C2 C3 C2 | C2 C2 C3 C2 D2 D2 D3 D2 | E2 E2 E3 E2 E2 E2 E3 E2 | E2 E2 E3 E2 E2 E2 E3 E2 | B1 B1 B2 B1 B1 B1 B2 B1 | E2 E2 E3 E2 B1 B1 B2 B1',
-    drums: 'k h s h k h s h | k h s h k k s h | k h s h k h s h | k h s h k s s s | k h s h k h s h | k h s h k k s h | k h s h k h s h | s s s s s s s s',
+    bpm: 150, loop: true,
+    lead: 'A4 - . E5 . A5 G5 E5 | F5 - . C5 . F5 E5 C5 | D5 - . B4 . D5 G5 F5 | E5 - - - G#4 - B4 - | A4 - . E5 . A5 B5 C6 | A5 - . F5 . C6 A5 F5 | G5 - . D5 . B5 A5 G5 | G#5 - - - E5 - - - | C6 - A5 - F5 - A5 - | B5 - G5 - D5 - G5 - | C6 - B5 - A5 - E5 - | A5 - - - . . . . | C6 - A5 - C6 - D6 - | D6 - B5 - D6 - E6 - | E6 - - - D6 - B5 - | G#5 - - - B5 - D6 -',
+    bass: 'A2 A2 A2 A2 A2 A2 A3 A2 | F2 F2 F2 F2 F2 F2 F3 F2 | G2 G2 G2 G2 G2 G2 G3 G2 | E2 E2 E2 E2 E2 E2 E3 E2 | A2 A2 A2 A2 A2 A2 A3 A2 | F2 F2 F2 F2 F2 F2 F3 F2 | G2 G2 G2 G2 G2 G2 G3 G2 | E2 E2 E2 E2 E3 E3 E2 E2 | F2 F2 F2 F2 F2 F2 F3 F2 | G2 G2 G2 G2 G2 G2 G3 G2 | A2 A2 A2 A2 A2 A2 A3 A2 | A2 A2 A2 A2 A2 A2 A3 A2 | F2 F2 F2 F2 F2 F2 F3 F2 | G2 G2 G2 G2 G2 G2 G3 G2 | E2 E2 E2 E2 E2 E2 E3 E2 | E2 E2 E2 E2 E3 E3 E3 E3',
+    chords: 'A2+E3+A3 - . A2+E3+A3 . . A2+E3+A3 - | F2+C3+F3 - . F2+C3+F3 . . F2+C3+F3 - | G2+D3+G3 - . G2+D3+G3 . . G2+D3+G3 - | E3+B3+E4 - - - E3+B3+E4 - - - | A2+E3+A3 - . A2+E3+A3 . . A2+E3+A3 - | F2+C3+F3 - . F2+C3+F3 . . F2+C3+F3 - | G2+D3+G3 - . G2+D3+G3 . . G2+D3+G3 - | E3+B3+E4 - - - E3+B3+E4 . E3+B3+E4 . | F2+C3+F3 - - - F2+C3+F3 - - - | G2+D3+G3 - - - G2+D3+G3 - - - | A2+E3+A3 - - - A2+E3+A3 - - - | A2+E3+A3 . A2+E3+A3 . A2+E3+A3 . A2+E3+A3 . | F2+C3+F3 - - - F2+C3+F3 - - - | G2+D3+G3 - - - G2+D3+G3 - - - | E3+B3+E4 - - - E3+B3+E4 - - - | E3+B3+E4 . E3+B3+E4 . E3+B3+E4 E3+B3+E4 E3+B3+E4 E3+B3+E4',
+    drums: 'c . h . S . h . | k . h k S . h . | k . h . S . h . | k . h k S . h h | k . h . S . h . | k . h k S . h . | k . h . S . h . | k k S . t t S . | c . h k S . h . | k . h k S . h . | k . h k S . h . | k . S . k . S . | c . h k S . h . | k . h k S . h . | k . h k S . h . | S S S S t t S S',
   },
+  // "Back to the Gym" - menu groove, D minor.
   menu: {
-    bpm: 112, loop: true,
-    lead: 'A4 . C5 . E5 . D5 C5 | B4 . G4 . B4 . D5 . | A4 . C5 . E5 . G5 F5 | E5 - - - . . . . | F4 . A4 . C5 . B4 A4 | G4 . B4 . D5 . C5 B4 | A4 . C5 . E5 . D5 B4 | A4 - - - . . . .',
-    bass: 'A2 . E3 . A2 . E3 . | G2 . D3 . G2 . D3 . | A2 . E3 . A2 . E3 . | E2 . B2 . E2 . B2 . | F2 . C3 . F2 . C3 . | G2 . D3 . G2 . D3 . | A2 . E3 . E2 . B2 . | A2 . E3 . A2 . . .',
-    drums: 'k . h . s . h . | k . h . s . h h | k . h . s . h . | k . h . s . s . | k . h . s . h . | k . h . s . h h | k . h . s . h . | k . s . s s s .',
+    bpm: 116, loop: true,
+    lead: 'D5 - - - F5 - A5 - | G5 - F5 - D5 - - - | E5 - - - G5 - C6 - | A5 - - - C#5 - E5 - | D5 - - - F5 - A5 - | D6 - C6 - A5 - F5 - | G5 - A5 - G5 - E5 - | C#5 - - - A4 - . .',
+    bass: 'D3 . D3 D3 . D3 D2 . | A#2 . A#2 A#2 . A#2 A#1 . | C3 . C3 C3 . C3 C2 . | A2 . A2 A2 . A2 A1 . | D3 . D3 D3 . D3 D2 . | A#2 . A#2 A#2 . A#2 A#1 . | C3 . C3 C3 . C3 C2 . | A2 . A2 A2 A2 . A1 .',
+    chords: 'D3+A3+D4 - - - - - - - | A#2+F3+A#3 - - - - - - - | C3+G3+C4 - - - - - - - | A2+E3+A3 - - - - - - - | D3+A3+D4 - - - - - - - | A#2+F3+A#3 - - - - - - - | C3+G3+C4 - - - - - - - | A2+E3+A3 - - - A2+E3+A3 - . .',
+    drums: 'k . h . S . h . | k . h k S . h . | k . h . S . h . | k . h k S . h h',
   },
+  // Victory fanfare (plays once).
   win: {
     bpm: 160, loop: false,
-    lead: 'C5 E5 G5 C6 - - G5 C6 | E6 - - - - - - -',
-    bass: 'C3 - - - G2 - - - | C3 - - - - - - -',
-    drums: 'k . s . k . s . | k s s s k . . .',
+    lead: 'G4 C5 E5 G5 - E5 G5 - | A5 - A5 B5 C6 - - - | D6 - C6 - B5 - D6 - | C6 - - - - - - -',
+    bass: 'C3 - - - C3 - - - | F2 - - - F3 - - - | G2 - - - G3 - - - | C3 - - - - - - -',
+    chords: 'C3+G3+C4 - - - - - - - | F3+C4+F4 - - - - - - - | G3+D4+G4 - - - - - - - | C3+G3+C4 - - - - - - -',
+    drums: 'c . S . k . S . | k . S . k k S . | k . S . k S S S | c . . . . . . .',
   },
+  // Lost the fight (plays once).
   lose: {
     bpm: 96, loop: false,
-    lead: 'E4 - D#4 - D4 - C#4 - | C4 - - - - - - .',
-    bass: 'A2 - - - G#2 - - - | A2 - - - - - - .',
-    drums: 'k . . . k . . . | k . . . . . . .',
+    lead: 'E5 - D5 - C5 - B4 - | A4 - - - G#4 - - - | A4 - - - - - - .',
+    bass: 'A2 - - - E2 - - - | F2 - - - E2 - - - | A2 - - - - - - .',
+    drums: 'k . . . s . . . | k . . . s . . . | k . . . . . . .',
   },
+  // "Champion of the Family" - the title belt anthem, C major.
   champion: {
-    bpm: 120, loop: true,
-    lead: 'G4 - C5 - E5 - G5 - | E5 - G5 - C6 - - - | A5 - G5 - F5 - E5 - | D5 - E5 - C5 - - - | G4 - C5 - E5 - G5 - | A5 - G5 - E5 - C6 - | B5 - A5 - G5 - D5 - | C6 - - - - - - .',
-    bass: 'C3 - G2 - C3 - G2 - | C3 - G2 - C3 - E3 - | F2 - C3 - F2 - C3 - | G2 - D3 - G2 - B2 - | C3 - G2 - C3 - G2 - | F2 - C3 - A2 - F2 - | G2 - D3 - G2 - B2 - | C3 - G2 - C3 - - .',
-    drums: 'k . h . s . h . | k . h . s . h . | k . h . s . h . | k . h . s s s . | k . h . s . h . | k . h . s . h . | k . h . s . h . | k s k s s s s .',
+    bpm: 126, loop: true,
+    lead: 'E5 - G5 - C6 - - - | B5 - - - D6 - G5 - | A5 - - C6 E6 - - - | F5 - - - A5 - C6 - | E6 - D6 - C6 - G5 - | D6 - - - B5 - G5 - | A5 - C6 - F6 - E6 - | D6 - - - - - . . | C6 - - - B5 - A5 - | A5 - G5 - F5 - A5 - | G5 - - - E5 - G5 - | D6 - - - B5 - - - | C6 - A5 - C6 - F6 - | E6 - D6 - B5 - D6 - | C6 - - - G5 - E6 - | C6 - - - - - . .',
+    bass: 'C2 C2 C3 C2 C2 C2 C3 C2 | G1 G1 G2 G1 G1 G1 G2 G1 | A1 A1 A2 A1 A1 A1 A2 A1 | F1 F1 F2 F1 F1 F1 F2 F1 | C2 C2 C3 C2 C2 C2 C3 C2 | G1 G1 G2 G1 G1 G1 G2 G1 | F1 F1 F2 F1 F1 F1 F2 F1 | G1 G1 G2 G1 G2 G2 G2 G2 | A1 A1 A2 A1 A1 A1 A2 A1 | F1 F1 F2 F1 F1 F1 F2 F1 | C2 C2 C3 C2 C2 C2 C3 C2 | G1 G1 G2 G1 G1 G1 G2 G1 | F1 F1 F2 F1 F1 F1 F2 F1 | G1 G1 G2 G1 G1 G1 G2 G1 | C2 C2 C3 C2 C2 C2 C3 C2 | C2 C2 C3 C2 C2 . . .',
+    chords: 'C3+G3+C4 - - - - - - - | G2+D3+G3 - - - - - - - | A2+E3+A3 - - - - - - - | F2+C3+F3 - - - - - - - | C3+G3+C4 - - - - - - - | G2+D3+G3 - - - - - - - | F2+C3+F3 - - - - - - - | G2+D3+G3 - - - G2+D3+G3 G2+D3+G3 G2+D3+G3 G2+D3+G3 | A2+E3+A3 - - - - - - - | F2+C3+F3 - - - - - - - | C3+G3+C4 - - - - - - - | G2+D3+G3 - - - - - - - | F2+C3+F3 - - - - - - - | G2+D3+G3 - - - - - - - | C3+G3+C4 - - - - - - - | C3+G3+C4 - - - . . . .',
+    drums: 'c . h . S . h . | k . h k S . h . | k . h . S . h . | k . h k S . h . | c . h . S . h . | k . h k S . h . | k . h . S . h . | k k S . t t S S',
   },
 };
 for (const s of Object.values(SONGS)) {
-  s.parsed = { lead: parseLine(s.lead), bass: parseLine(s.bass) };
+  s.parsed = { lead: parseLine(s.lead), bass: parseLine(s.bass), chords: s.chords ? parseLine(s.chords) : null };
   s.drumToks = s.drums.replace(/\|/g, ' ').trim().split(/\s+/);
-  s.steps = Math.max(s.parsed.lead.steps, s.parsed.bass.steps, s.drumToks.length);
+  s.steps = Math.max(s.parsed.lead.steps, s.parsed.bass.steps, s.parsed.chords ? s.parsed.chords.steps : 0, s.drumToks.length);
 }
 
 export class Sound {
@@ -206,6 +221,9 @@ export class Sound {
     if (kind === 'k') this.osc('sine', 150, t, 0.12, 0.6, this.musicBus, 45);
     else if (kind === 's') this.noise(t, 0.1, 0.45, this.musicBus, 'bandpass', 1800, 1200, 0.8);
     else if (kind === 'h') this.noise(t, 0.03, 0.25, this.musicBus, 'highpass', 7000);
+    else if (kind === 'S') { this.noise(t, 0.22, 0.55, this.musicBus, 'bandpass', 1500, 700, 0.7); this.osc('triangle', 200, t, 0.08, 0.3, this.musicBus, 120); }
+    else if (kind === 'c') this.noise(t, 0.9, 0.3, this.musicBus, 'highpass', 5000, 3000, 0.5);
+    else if (kind === 't') this.osc('sine', 220, t, 0.18, 0.5, this.musicBus, 90);
   }
 
   playMusic(name) {
@@ -230,9 +248,15 @@ export class Sound {
       const st = sg.step % s.steps;
       if (!s.loop && sg.step >= s.steps) { this.stopMusic(); return; }
       if (this.settings.music) {
-        for (const e of s.parsed.lead.ev) if (e.step === st) this.osc('p25', noteFreq(e.note), sg.next, e.len * sg.stepDur * 0.95, 0.16, this.musicBus, null, 0.01);
-        for (const e of s.parsed.bass.ev) if (e.step === st) this.osc('triangle', noteFreq(e.note), sg.next, e.len * sg.stepDur * 0.9, 0.42, this.musicBus, null, 0.01);
-        const d = s.drumToks[st];
+        const play = (line, type, vol, gate) => {
+          if (!line) return;
+          const ls = st % line.steps;
+          for (const e of line.ev) if (e.step === ls) for (const n of e.note.split('+')) this.osc(type, noteFreq(n), sg.next, e.len * sg.stepDur * gate, vol, this.musicBus, null, 0.01);
+        };
+        play(s.parsed.lead, 'p25', 0.16, 0.95);
+        play(s.parsed.bass, 'triangle', 0.42, 0.9);
+        play(s.parsed.chords, 'p12', 0.05, 0.92);
+        const d = s.drumToks[st % s.drumToks.length];
         if (d && d !== '.') this.drum(d, sg.next);
       }
       sg.next += sg.stepDur;
