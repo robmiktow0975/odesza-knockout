@@ -1,0 +1,16 @@
+# The match relay for 2-player online modes. It passes small move messages
+# (punch, dodge, hit, round clock) between the two players' devices.
+# No video, pictures or personal data go through it.
+name = "odesza-knockout-relay"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+routes = [{ pattern = "play.odeszaknockout.com", custom_domain = true }]
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]

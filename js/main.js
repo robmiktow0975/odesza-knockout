@@ -5,6 +5,7 @@ import { PoseTracker, MotionDetector, DEFAULT_CALIB } from './pose.js';
 import { OPPONENTS } from './opponents.js';
 import { DEFAULT_SETTINGS, NICKNAMES, makeLook, PLAYER_NAME } from './config.js';
 import { TitleScene, LoadingScene, BoxerScene, SetupScene, MenuScene, HowToScene, CircuitScene, SettingsScene, IntroScene, FightScene, ResultsScene, ChampionScene } from './scenes.js';
+import { TwoPlayerScene, LobbyScene, VsIntroScene, VersusScene, VsResultsScene, RaceResultsScene, TurnsScene } from './versus.js';
 
 const SAVE_KEY = 'odesza-knockout-v1';
 
@@ -48,10 +49,13 @@ const game = {
   controlMode: 'camera',
   scene: null,
   scenes: {},
-  get playerName() { return (save.settings.name || PLAYER_NAME).toUpperCase(); },
-  get spokenName() { return save.settings.spokenName || this.playerName; },
+  as: null,       // TAKE TURNS: the player whose turn it is (when not the device owner)
+  match: null,    // the current online match, if any
+  matchHook: null,
+  get playerName() { return this.as ? this.as.name : (save.settings.name || PLAYER_NAME).toUpperCase(); },
+  get spokenName() { return this.as ? this.as.spoken : save.settings.spokenName || this.playerName; },
   get coachName() { return (save.settings.coachName || 'GRANDPA').toUpperCase(); },
-  get nickname() { const n = NICKNAMES[save.settings.nickIndex % NICKNAMES.length]; return n === 'NO NICKNAME' ? '' : n; },
+  get nickname() { if (this.as) return this.as.nick; const n = NICKNAMES[save.settings.nickIndex % NICKNAMES.length]; return n === 'NO NICKNAME' ? '' : n; },
   look: null,
   frontLook: null,
 
@@ -104,7 +108,14 @@ const game = {
     if (!save.boxerMade) this.setScene('boxer', { next: { scene: 'setup' } });
     else this.setScene('setup');
   },
-  endFight(result) { this.setScene('results', result); },
+  endFight(result) { if (this.matchHook) this.matchHook(result); else this.setScene('results', result); },
+  // Drop any 2-player state (an online match, or a TAKE TURNS player).
+  clearMatch() {
+    if (this.match) { try { this.match.net.send({ t: 'quit' }); this.match.net.close(); } catch (e) { } }
+    this.match = null;
+    this.matchHook = null;
+    if (this.as) { this.as = null; this.settingsChanged(); }
+  },
 };
 
 game.settingsChanged();
@@ -121,6 +132,13 @@ S.intro = new IntroScene(game);
 S.fight = new FightScene(game);
 S.results = new ResultsScene(game);
 S.champion = new ChampionScene(game);
+S.twoplayer = new TwoPlayerScene(game);
+S.lobby = new LobbyScene(game);
+S.vsintro = new VsIntroScene(game);
+S.vsfight = new VersusScene(game);
+S.vsresults = new VsResultsScene(game);
+S.raceresults = new RaceResultsScene(game);
+S.turns = new TurnsScene(game);
 game.setScene('title');
 window.__game = game; // handy for testing from the browser console
 

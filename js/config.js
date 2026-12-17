@@ -5,6 +5,9 @@ export const PLAYER_NAME = 'ODESZA';
 export const DEFAULT_COACH = 'GRANDPA';
 export const HOME_GYM = "GRANDPA'S GYM";
 
+// The match relay for the online 2-player modes (see relay/ in this folder).
+export const RELAY_URL = 'wss://play.odeszaknockout.com';
+
 export const NICKNAMES = ['THE COMET', 'THE STORM', 'LIGHTNING FIST', 'THE PHOENIX', 'FIREWORK', 'THE HURRICANE', 'SUPERNOVA', 'THE ROCKET', 'NO NICKNAME'];
 export const COACH_NAMES = ['GRANDPA', 'PAPA', 'POPS', 'GRAMPS', 'GRANDDAD', 'COACH'];
 export const SKIN_TONES = ['#f6d3b3', '#eab48e', '#d39a6c', '#b57a4e', '#8d5a3b', '#5e3b26'];

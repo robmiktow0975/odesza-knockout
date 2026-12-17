@@ -16,11 +16,12 @@ export class Fight {
     this.game = game;
     this.opp = opp;
     const st = game.save.settings;
-    this.diff = DIFFICULTY[st.difficulty] || DIFFICULTY.NORMAL;
+    const race = game.match && game.match.mode === 'race' ? game.match : null; // online race: both use the host's settings
+    this.diff = DIFFICULTY[race ? race.diff : st.difficulty] || DIFFICULTY.NORMAL;
     this.tv = !!st.tvMode;
     this.grace = 150 + (this.tv ? 170 : 0);
     this.pre = 340 + (this.tv ? 80 : 0);
-    this.roundMs = st.roundSecs * 1000;
+    this.roundMs = (race ? race.secs : st.roundSecs) * 1000;
     this.hints = st.hints;
     this.fx = new Effects();
     this.time = 0;

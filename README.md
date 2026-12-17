@@ -4,7 +4,7 @@ A retro, 8-bit style boxing game made just for Odesza. A phone or tablet camera
 watches her throw real punches, lean, duck and block, and the cartoon boxer on
 screen does the same. It's an original game inspired by classic arcade boxing.
 
-**Play it:** https://robmiktow0975.github.io/odesza-knockout/
+**Play it:** https://odeszaknockout.com
 
 ## Quick start
 
@@ -34,6 +34,24 @@ Tip: on iPhone/iPad, tap Share → **Add to Home Screen**. It then opens fullscr
 - Punch **just as they start winding up** to earn a ★ star (max 3).
   Getting hit costs a star.
 - In menus: left punch = up, right punch = down, fist high in the air = pick.
+
+## 2 players
+
+Pick **2 PLAYERS** on the main menu.
+
+- **Box online:** box each other live from two devices, anywhere. One player picks
+  BOX ONLINE and gets a 4-letter code; the other picks JOIN WITH A CODE and types it.
+  Every punch shows a short wind-up on the other screen, so there's time to dodge.
+  Dodge then punch right away, or punch just as they wind up (a counter), to earn stars.
+  A dodge held too long stops working, a block only stops part of the damage, and you
+  can't punch with your guard up. If either player steps out of view, both pause.
+- **Race online:** both fight the same computer opponent at once, with a live bar
+  showing the other player's progress. Fastest knockout wins; no knockout, most points wins.
+- **Take turns:** two players on one device fight the same opponent one after the
+  other. Player 2 picks a name and colours.
+
+The online modes send only moves (punch, dodge, hit) through a small relay on
+Cloudflare (`relay/`). No video or pictures ever leave the device.
 
 ## Putting it on the TV
 
@@ -78,6 +96,8 @@ python3 -m http.server 8000   # then open http://localhost:8000
 - `js/pose.js`: punch, lean, duck and block detection from the camera
 - `js/art.js`, `js/gfx.js`: pixel-art drawing
 - `js/audio.js`: chiptune music, sound effects, announcer voice
+- `js/versus.js`, `js/net.js`: the 2-player modes and their connection
+- `relay/`: the Cloudflare match relay (`npm install`, then `npx wrangler deploy`)
 
 Characters, art and music are original. MediaPipe is © Google, Apache 2.0
 (see `vendor/mediapipe/LICENSE`).

@@ -8,16 +8,16 @@ import { NICKNAMES, COACH_NAMES, SKIN_TONES, HAIR_COLORS, HAIR_STYLES, OUTFITS, 
 import { DEFAULT_CALIB } from './pose.js';
 
 // ------------------------------------------------------------------ UI helpers
-function drawButton(g, b, selected, t = 0) {
+export function drawButton(g, b, selected, t = 0) {
   const pulse = selected && Math.floor(t / 300) % 2 === 0;
   g.panel(b.x, b.y, b.w, b.h, selected ? '#3a2470' : '#1a1030', selected ? (pulse ? '#fff3a0' : '#ffd84a') : '#7a6aa0');
   g.text(b.label, b.x + b.w / 2, b.y + Math.round((b.h - 7) / 2), selected ? '#ffd84a' : '#ffffff', 1, 'center');
 }
-const hit = (b, e) => e.x >= b.x && e.x < b.x + b.w && e.y >= b.y && e.y < b.y + b.h;
+export const hit = (b, e) => e.x >= b.x && e.x < b.x + b.w && e.y >= b.y && e.y < b.y + b.h;
 
 // Vertical menu controlled by taps, arrow keys, or punches
 // (left punch = up, right punch = down, fist up high = select).
-class Nav {
+export class Nav {
   constructor(n, sel = 0) { this.n = n; this.sel = sel; }
   handle(e, game, buttons) {
     if (e.type === 'nav' && e.dir === 'up') { this.sel = (this.sel + this.n - 1) % this.n; game.sound.sfx('move'); }
@@ -33,7 +33,7 @@ class Nav {
   }
 }
 
-function menuBg(g, t, c1 = '#140a2c', c2 = '#2a1250') {
+export function menuBg(g, t, c1 = '#140a2c', c2 = '#2a1250') {
   const W = g.W, H = g.H;
   const bands = [c1, '#1c0e38', c2, '#3a1866'];
   bands.forEach((c, i) => g.rect(0, i * H / 4, W, H / 4 + 1, c));
@@ -53,17 +53,17 @@ function menuBg(g, t, c1 = '#140a2c', c2 = '#2a1250') {
 }
 
 // Text entry. Some embedded browsers block prompt(); then nothing changes.
-function ask(msg, def) {
+export function ask(msg, def) {
   try { return window.prompt(msg, def); } catch (e) { return null; }
 }
 
-function hintLine(g, text, short) {
+export function hintLine(g, text, short) {
   if (short && g.textWidth(text) > g.W - 6) text = short;
   g.rect(0, g.H - 11, g.W, 11, 'rgba(0,0,0,0.6)');
   g.text(text, g.W / 2, g.H - 9, '#aaaaaa', 1, 'center');
 }
 
-function goldTitle(g, text, x, y, scale) {
+export function goldTitle(g, text, x, y, scale) {
   g.otext(text, x, y, '#f0a020', scale, 'center', '#2a0a00');
   const b = g.b;
   b.save();
@@ -74,7 +74,7 @@ function goldTitle(g, text, x, y, scale) {
   b.restore();
 }
 
-function portrait(g, look, x, y, s, t, mood = 'grin') {
+export function portrait(g, look, x, y, s, t, mood = 'grin') {
   const p = basePose();
   p.by = Math.sin(t / 300) * 1.5;
   p.eyes = mood === 'smirk' ? 'angry' : 'open';
@@ -464,8 +464,9 @@ export class MenuScene {
   constructor(game) { this.game = game; }
   enter() {
     this.t = 0;
-    this.nav = this.nav || new Nav(5);
+    this.nav = this.nav || new Nav(6);
     this.game.input.touchButtons = [];
+    this.game.clearMatch();
     this.game.sound.playMusic('title');
   }
   items() {
@@ -473,6 +474,7 @@ export class MenuScene {
     return [
       { label: next ? 'FIGHT: ' + next.name : 'DEFEND YOUR TITLE', act: () => this.game.setScene('intro', { opp: next || OPPONENTS[OPPONENTS.length - 1] }) },
       { label: 'THE CIRCUIT', act: () => this.game.setScene('circuit') },
+      { label: '2 PLAYERS', act: () => this.game.setScene('twoplayer') },
       { label: 'MY BOXER', act: () => this.game.setScene('boxer') },
       { label: 'TRAIN MY MOVES', act: () => this.game.controlMode === 'camera' ? this.game.setScene('setup', { train: true }) : this.game.setScene('howto') },
       { label: 'SETTINGS', act: () => this.game.setScene('settings') },
@@ -483,7 +485,7 @@ export class MenuScene {
     const g = this.game.gfx;
     const items = this.items();
     const bw = Math.min(150, Math.round(g.W * 0.5));
-    this.buttons = items.map((it, i) => ({ x: 10, y: 54 + i * 22, w: bw, h: 18, label: it.label }));
+    this.buttons = items.map((it, i) => ({ x: 10, y: 52 + i * 20, w: bw, h: 17, label: it.label }));
     for (const e of events) {
       const i = this.nav.handle(e, this.game, this.buttons);
       if (i >= 0) { items[i].act(); return; }
@@ -780,9 +782,15 @@ export class FightScene {
       { id: 'star', x: g.W - 2 * s - 6, y: y - s - 2, w: s, h: s, label: '*' },
     ];
   }
-  update(dt, events, input) { this.fight.update(dt, events, input); }
+  update(dt, events, input) {
+    this.fight.update(dt, events, input);
+    const m = this.game.match;
+    if (m && m.onFightUpdate && this.game.scene === this) m.onFightUpdate(this, dt);
+  }
   draw(g) {
     this.fight.draw(g);
+    const m = this.game.match;
+    if (m && m.onFightDraw) m.onFightDraw(g, this);
     if (this.touch && this.fight.phase !== 'break') {
       for (const b of this.game.input.touchButtons) {
         g.alpha(0.45, () => g.panel(b.x, b.y, b.w, b.h, '#000000', '#ffffff', null));
